@@ -112,6 +112,13 @@ func _rl_caves(again := false) -> void:
 			if is_instance_valid(mi):
 				(mi as MeshInstance3D).visible = not on
 
+# рисованные скалы вокруг спокойнее цвета биома: тоннель и обломки им под стать
+func _cave_tone(c: Color) -> Color:
+	if not AnimeRock.on():
+		return c
+	var g := c.get_luminance()
+	return c.lerp(Color(g * 1.12, g * 1.12, g * 1.28), 0.6)
+
 # плотность скалы в узлах сетки: под верхом скалы (карта высот до того, как прорубили тоннель) и вне тоннеля — камень
 func _rl_cave(cv: Dictionary) -> Node3D:
 	var root := Node3D.new()
@@ -120,7 +127,7 @@ func _rl_cave(cv: Dictionary) -> Node3D:
 	var sd: Vector3 = cv["sd"]
 	var hw: float = cv["hw"]
 	var ht: float = cv["ht"]
-	var stone: Color = cv["stone"]
+	var stone := _cave_tone(cv["stone"])
 	var rock: PackedFloat32Array = cv["rock"]   # полоса карты высот, начинается с rock_z метров
 	var rz: float = cv["rock_z"]
 	var st := CAVE_STEP
@@ -173,7 +180,7 @@ func _rl_cave(cv: Dictionary) -> Node3D:
 	tone.frequency = 0.5
 	var cc := PackedColorArray()
 	cc.resize(v.size())
-	var kind := PackedByteArray()
+	var kind := PackedFloat32Array()   # меньше нуля — стена тоннеля
 	kind.resize(v.size())
 	for i in v.size():
 		v[i] = o + v[i] * st
@@ -181,17 +188,31 @@ func _rl_cave(cv: Dictionary) -> Node3D:
 		# стены тоннеля и ободок вокруг устья — камень, остальное — материал земли, как у скалы вокруг
 		var sx := absf((v[i] - m).dot(sd)) / (hw * 1.16)
 		var hh := maxf(v[i].y - m.y, 0.0) / (ht + 0.25)
-		kind[i] = 1 if pow(sx, 2.8) + hh * hh < 1.3 and f < 0.4 else 0
+		kind[i] = maxf(pow(minf(sx, 3.0), 2.8) + hh * hh - 1.3, (f - 0.4) * 2.0)
 		var c := stone.darkened(0.12 + tone.get_noise_3dv(v[i]) * 0.2).darkened(_cave_dark(f))
 		cc[i] = Color(c, 0.0)
 	var nn := RealMesh.normals(v, ix)
 	var out_i := PackedInt32Array()
 	var in_i := PackedInt32Array()
 	for i in range(0, ix.size(), 3):
-		if kind[ix[i]] + kind[ix[i + 1]] + kind[ix[i + 2]] >= 2:
-			in_i.append_array([ix[i], ix[i + 1], ix[i + 2]])
-		else:
-			out_i.append_array([ix[i], ix[i + 1], ix[i + 2]])
+		# по границе треугольник режется: край проёма ровный, без зубцов
+		var ins := PackedInt32Array()
+		var outs := PackedInt32Array()
+		for k in 3:
+			var a := ix[i + k]
+			var b := ix[i + (k + 1) % 3]
+			(ins if kind[a] < 0.0 else outs).append(a)
+			if (kind[a] < 0.0) != (kind[b] < 0.0):
+				var t := kind[a] / (kind[a] - kind[b])
+				ins.append(v.size())
+				outs.append(v.size())
+				v.append(v[a].lerp(v[b], t))
+				nn.append(nn[a].lerp(nn[b], t).normalized())
+				cc.append(cc[a].lerp(cc[b], t))
+		for k in range(1, ins.size() - 1):
+			in_i.append_array([ins[0], ins[k], ins[k + 1]])
+		for k in range(1, outs.size() - 1):
+			out_i.append_array([outs[0], outs[k], outs[k + 1]])
 	var uv := PackedVector2Array()
 	uv.resize(v.size())
 	var mesh := ArrayMesh.new()
@@ -215,7 +236,7 @@ func _rl_cave(cv: Dictionary) -> Node3D:
 	var grass := _surf_biome_at(cv["cell"]).grass_color
 	for e: Array in cv["debris"]:
 		var b := MeshInstance3D.new()
-		b.mesh = _rl_boulder(e[1], e[2], grass)
+		b.mesh = _rl_boulder(e[1], _cave_tone(e[2]), grass)
 		b.position = e[0]
 		b.rotation.y = (e[0] as Vector3).x * 7.0
 		root.add_child(b)
