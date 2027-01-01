@@ -11,7 +11,7 @@ uniform float bump_k = 1.0;
 uniform float soft = 0.06;
 uniform float rim = 0.35;
 uniform float lift = 0.06;
-#ifdef ATLAS                         // всё на одной картинке (goblin.gdshader): что кожа, лицо и волосы — в цвете вершин, куда смотрит голова — в касательной
+#ifdef ATLAS                         // всё на одной картинке (lunatic.gdshader): что кожа, лицо и волосы — в цвете вершин, куда смотрит голова — в касательной
 varying float skin;
 varying float is_face;
 varying float is_hair;
@@ -19,6 +19,9 @@ varying float ao;
 varying vec3 ahead;
 uniform vec4 mod = vec4(1.0);
 uniform float glow = 0.0;
+instance uniform float shut = 0.0;      // глаза закрыты: веки едут туда, куда записано в CUSTOM0
+instance uniform float gone = 0.0;      // спящий пропадает точками: сквозь платье не просвечивает тело
+instance uniform vec4 head = vec4(0.0, 0.0, 0.0, 1.0);      // как повёрнута голова (кватернион): CUSTOM0 вместе с костями не поворачивается
 #else
 uniform float skin = 0.0;           // кожа: граница тени тёплая
 uniform float is_face = 0.0;        // лицо: свет ровный, без пятен от носа
@@ -79,6 +82,7 @@ void vertex() {
 	is_face = COLOR.g;
 	is_hair = COLOR.b;
 	ao = COLOR.a;
+	VERTEX += (CUSTOM0.xyz + 2.0 * cross(head.xyz, cross(head.xyz, CUSTOM0.xyz) + head.w * CUSTOM0.xyz)) * shut;
 	ahead = normalize((MODEL_MATRIX * vec4(TANGENT, 0.0)).xyz);
 #endif
 }
@@ -89,10 +93,13 @@ void fragment() {
 	if (t.a < 0.01) discard;
 #else
 	if (t.a < cut) discard;
+#ifdef ATLAS
+	if (gone > 0.0 && fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715)))) < gone) discard;
+#endif
 #endif
 #ifdef ATLAS
 	t.rgb *= mix(0.6, 1.0, smoothstep(0.15, 0.95, ao));
-	dark = t.rgb * mix(vec3(0.84, 0.78, 0.92), vec3(0.84, 0.88, 1.10), skin);      // синяя кожа темнеет в синеву, не в розовый
+	dark = t.rgb * mix(vec3(0.84, 0.78, 0.92), vec3(0.90, 0.76, 0.82), skin);
 	gloss = texture(mask, UV).gb;
 #else
 	dark = (dye > 0 ? t.rgb : texture(shade_tex, UV).rgb * color.rgb) * shade.rgb;
@@ -128,7 +135,7 @@ void fragment() {
 	float fr = pow(1.0 - clamp(dot(n, VIEW), 0.0, 1.0), 3.0);
 	EMISSION = ALBEDO * (lift + glow) + ALBEDO * smoothstep(0.35, 0.6, fr) * rim * 0.5 * (1.0 - is_face) * (look == 0 ? 1.0 : 0.25);
 #ifdef ATLAS
-	EMISSION += ALBEDO * texture(mask, UV).r * 1.1;      // глаза светятся
+	EMISSION += ALBEDO * texture(mask, UV).r * 1.1;      // пустые глаза светятся
 #endif
 #ifdef FADE
 	ALPHA = clamp(mod.a, 0.0, 1.0);
@@ -172,7 +179,7 @@ void light() {
 		float edge_ = (1.0 - nv) * smoothstep(-0.6, 0.3, dot(NORMAL, LIGHT)) * (1.0 - is_face * 0.7);
 		float k = look == 1 ? smoothstep(0.62, 0.68, edge_) * 0.34 : (look == 2 ? smoothstep(0.45, 0.85, edge_) * 0.52 : pow(1.0 - nv, 4.0) * 0.30);
 #ifdef ATLAS
-		SPECULAR_LIGHT += LIGHT_COLOR / PI * sun * k * mix(mix(vec3(1.0, 0.90, 0.74), ALBEDO * 1.6, 0.45), vec3(0.34, 0.46, 0.95), skin * 0.85) * mix(0.35, 1.0, at);      // на синей коже край голубой
+		SPECULAR_LIGHT += LIGHT_COLOR / PI * sun * k * mix(vec3(1.0, 0.90, 0.74), ALBEDO * 1.6, 0.45) * mix(0.35, 1.0, at);
 #else
 		SPECULAR_LIGHT += LIGHT_COLOR / PI * sun * k * mix(vec3(1.0, 0.90, 0.74), ALBEDO * 1.6, 0.45) * mix(0.35, 1.0, at);
 #endif

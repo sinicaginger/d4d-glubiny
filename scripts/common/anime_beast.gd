@@ -43,8 +43,8 @@ static func mob_on(d: EnemyDef) -> bool:
 
 ## есть ли у врага взрослая фигура
 static func mob_grows(d: EnemyDef) -> bool:
-	if GoblinRig.has(d):
-		return GoblinRig.FORMS.has(d.id + "_big")
+	if SleepRig.has(d):
+		return SleepRig.FORMS.has(d.id + "_big")
 	return mob_on(d) and has(d.id + "_big")
 
 static func friend_on(d: CreatureDef) -> bool:

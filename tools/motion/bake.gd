@@ -22,10 +22,9 @@ const LIST := [
 	["UAL2", "Melee_Hook+Melee_Hook_Rec", "cut_hook", false],
 	["UAL2", "OverhandThrow", "cut_throw", false],
 ]
-# гоблинам (GoblinRig) — отдельным файлом animations/goblin_motion.res:  … -- <папка> goblin
-const GOBLIN := [
-	["UAL1", "Crouch_Idle_Loop", "lurk", true],
-	["UAL1", "Sword_Idle", "ready", true],
+# лунатикам (SleepRig) — отдельным файлом animations/lunatic_motion.res:  … -- <папка> lunatic
+const LUNATIC := [
+	["UAL2", "Zombie_Idle_Loop", "sway", true],
 	["UAL1", "Hit_Chest", "hurt", false],
 ]
 # наша кость → имена в файлах
@@ -43,8 +42,8 @@ func _initialize() -> void:
 	var lib := MotionLib.new()
 	lib.fps = FPS
 	var got := {}
-	var goblin := "goblin" in OS.get_cmdline_user_args()
-	for e: Array in (GOBLIN if goblin else LIST):
+	var lunatic := "lunatic" in OS.get_cmdline_user_args()
+	for e: Array in (LUNATIC if lunatic else LIST):
 		var f: String = e[0]
 		if not got.has(f):
 			got[f] = _open(dir.path_join(f + ".glb"))
@@ -52,7 +51,7 @@ func _initialize() -> void:
 			printerr("нет файла ", f)
 			continue
 		lib.clips[e[2]] = _bake(got[f], e)
-	print("запись: ", ResourceSaver.save(lib, "res://animations/%s_motion.res" % ("goblin" if goblin else "hero"), ResourceSaver.FLAG_COMPRESS))
+	print("запись: ", ResourceSaver.save(lib, "res://animations/%s_motion.res" % ("lunatic" if lunatic else "hero"), ResourceSaver.FLAG_COMPRESS))
 	await process_frame
 	OS.kill(OS.get_process_id())
 

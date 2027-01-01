@@ -123,6 +123,8 @@ func _nt_turn_at(e: Dictionary) -> float:
 	return e["nt_at"]
 
 func _nt_can(e: Dictionary) -> bool:
+	if e.get("m3d") is SleepRig:      # люди, которых ведут во сне, ночью бродят как бродили
+		return false
 	for k: String in NT_NOT:
 		if e.has(k) and (not e[k] is bool or e[k]):
 			return false

@@ -84,8 +84,8 @@ static var _paint: Array = []  # гладкому: [часть, зеркало?]
 static var smooth := false      # EnemyDef.model_smooth — на время сборки
 
 static func build(shape: String, H: float, d: EnemyDef, cols: Array, mat: Material, simple := false) -> Node3D:
-	if not simple and GoblinRig.has(d):
-		return GoblinRig.make(d.id, d.model_height)       # аниме-гоблин на скелете
+	if not simple and SleepRig.has(d):
+		return SleepRig.make(d.id, d.model_height)       # лунатик на скелете
 	if not simple and AnimeBeast.mob_on(d):
 		return AnimeBeast.mob(d, H, cols)       # расписанная фигура вместо кубиков
 	minimal = simple
@@ -505,8 +505,8 @@ static func template(kind: String) -> Array[MobPartDef]:
 
 ## шаг анимации: ph — фаза шагов (растёт со скоростью), spd — скорость, att — 0..1 замах/удар, t — время
 static func animate(m: Node3D, ph: float, spd: float, att: float, t: float, flying: bool) -> void:
-	if m is GoblinRig:
-		(m as GoblinRig).step(spd, att, t)
+	if m is SleepRig:
+		(m as SleepRig).step(spd, att, t)
 		return
 	var shape := String(m.get_meta("shape", ""))
 	var mv := clampf(spd / 3.0, 0.0, 1.0)
