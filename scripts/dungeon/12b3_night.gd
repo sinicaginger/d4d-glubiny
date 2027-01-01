@@ -248,7 +248,7 @@ func _climate_cold(night_rate: float, cloth: int, dt: float) -> float:
 func _climate_items(items: Array) -> void:
 	super(items)
 	if brew_t > 0.0:
-		items.append({"text": "Отвар греет", "hint": "", "frac": brew_t / maxf(1.0, _camp().brew_minutes * 60.0), "col": Color(1.0, 0.72, 0.42)})
+		items.append({"text": "Отвар греет", "frac": brew_t / maxf(1.0, _camp().brew_minutes * 60.0), "col": Color(1.0, 0.72, 0.42)})
 
 func _chill_hero(amount: float) -> float:
 	if brew_t > 0.0 or not _wdef().needs_enabled:

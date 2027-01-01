@@ -632,24 +632,61 @@ func toggle_log_full() -> bool:
 			c.queue_free()
 		for e: Array in _log_hist:
 			_log_full_add(String(e[0]), e[1])
-		# там же, где лог, только выше
-		var r := lg.get_global_rect() if lg != null else Rect2(18, size.y - 150, 480, 134)
-		var h := size.y * log_full_height - 24.0
-		var w := r.size.x + 12.0   # ширина — как у лога (он уже обходит хотбар)
-		(_log_full.get_node("Scroll") as Control).custom_minimum_size = Vector2(0, h)
-		_log_full.size = Vector2(w, 0)
-		_log_full.position = Vector2(r.position.x - 6, 0)
-		_log_full.set_meta("bottom", minf(r.end.y, size.y - 8.0))
-		_scroll_end.call_deferred()
+		_log_low = true
+		_log_still = 4
+		_log_full_put()
 	if lg != null:
 		lg.visible = not _log_full.visible
 	return _log_full.visible
 
-func _scroll_end() -> void:
+# Окно лога встаёт в свободное место левого столбца: ни на полоски с друзьями, ни на слова состояния («Мокнешь»), ни на нижний ряд
+# и карту, куда бы их ни сдвинули («★ Вид меню и окон»). Каждый кадр: слова появляются и уходят, пока оно открыто
+var log_notes := 0.0    # высота строк «+10 HP» под полосками (13_hud.gd)
+var _log_low := true    # лог пролистан до конца
+var _log_max := 0.0
+var _log_still := 0     # столько кадров окно ещё перекладывается
+func _log_full_put() -> void:
+	var lg := get_node_or_null("%Log") as Control
+	var r := lg.get_global_rect() if lg != null else Rect2(18, size.y - 150, 480, 134)
+	var x := r.position.x - 6.0
+	var w := r.size.x + 12.0   # ширина — как у лога (он уже обходит хотбар)
+	var busy: Array[Rect2] = [_log_hot, light.map_at]
+	var bars := %Bars as Control
+	busy.append(Rect2(bars.global_position, bars.get_combined_minimum_size() + Vector2(0, log_notes)).grow(14.0))   # с плашкой и строками «+10 HP» под ними
+	if _nbox != null and _nbox.modulate.a > 0.01:
+		var nh := _nbox.get_combined_minimum_size()
+		busy.append(Rect2(_nbox.global_position.x, _nbox.get_global_rect().end.y - nh.y, nh.x, nh.y))
+	if _states != null and _states.visible and _states.modulate.a > 0.01:
+		busy.append(_states.get_global_rect())
+	busy = busy.filter(func(b: Rect2) -> bool: return b.size.x > 0.0 and b.size.y > 0.0 and b.position.x < x + w and b.end.x > x)
+	busy.sort_custom(func(a: Rect2, b: Rect2) -> bool: return a.position.y < b.position.y)
+	busy.append(Rect2(x, size.y, w, 1.0))
+	# самый высокий просвет между ними
+	var y := 0.0
+	var gap := Vector2(0, 0)   # верх и низ
+	for b in busy:
+		if b.position.y - y > gap.y - gap.x:
+			gap = Vector2(y, b.position.y)
+		y = maxf(y, b.end.y)
+	var h := minf(size.y * log_full_height, gap.y - gap.x - 20.0)
 	var sc := _log_full.get_node("Scroll") as ScrollContainer
-	await get_tree().process_frame
-	_log_full.position.y = float(_log_full.get_meta("bottom", size.y)) - _log_full.size.y   # низ — там же, где был лог
-	sc.scroll_vertical = int(sc.get_v_scroll_bar().max_value)
+	var bar := sc.get_v_scroll_bar()
+	if bar.max_value != _log_max:   # пришла новая строка или окно переложилось
+		_log_max = bar.max_value
+		_log_still = maxi(_log_still, 2)
+	if _log_still > 0:
+		_log_still -= 1
+		if _log_low:   # видны последние строки — они и остаются видны
+			sc.scroll_vertical = int(bar.max_value)
+	else:
+		_log_low = bar.value >= bar.max_value - bar.page - 2.0
+	var sb := _log_full.get_theme_stylebox("panel")
+	var need := maxf(20.0, h - (sb.get_minimum_size().y if sb != null else 0.0))
+	if not is_equal_approx(sc.custom_minimum_size.y, need):
+		sc.custom_minimum_size = Vector2(0, need)
+		_log_still = 4
+	_log_full.size = Vector2(w, 0)
+	_log_full.global_position = Vector2(x, gap.y - 10.0 - h)
 
 func _log_full_add(line: String, col: Color) -> void:
 	var l := Label.new()
@@ -665,8 +702,10 @@ func _log_full_add(line: String, col: Color) -> void:
 var _log_r0 := -1.0
 var _log_b0 := 0.0
 var _log_h0 := 0.0
+var _log_hot := Rect2()   # нижний ряд: раскрытый лог его обходит
 func log_avoid(hot: Rect2, wall := INF) -> void:
 	var lg := get_node_or_null("%Log") as Control
+	_log_hot = hot
 	if lg == null:
 		return
 	if _log_r0 < 0.0:
@@ -733,6 +772,8 @@ func _process(delta: float) -> void:
 		var up := minf(-158.0, _log_y() - size.y - 8.0)
 		_nbox.offset_bottom = up
 		_nbox.offset_top = up - 72.0
+	if log_full_open():
+		_log_full_put()
 	if log_time <= 0.0 or _log_quiet > log_time:
 		return
 	_log_quiet += delta
@@ -931,8 +972,7 @@ func set_needs(items: Array) -> void:
 		row.add_theme_constant_override("separation", 1)
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var l := Label.new()
-		var hint := String(it.get("hint", ""))
-		l.text = String(it.get("text", "")) + (("  ·  " + hint) if hint != "" else "")
+		l.text = String(it.get("text", ""))
 		l.theme_type_variation = &"SmallLabel"
 		l.add_theme_color_override("font_color", col)
 		l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
@@ -1050,7 +1090,7 @@ func set_play_visible(on: bool) -> void:
 	if hints != null:
 		hints.visible = on and hint_on
 	if _states != null:
-		_states.modulate.a = 1.0 if on and not log_full_open() else 0.0
+		_states.modulate.a = 1.0 if on else 0.0
 	if not on:
 		%Interact.visible = false
 		%Boss.visible = false
