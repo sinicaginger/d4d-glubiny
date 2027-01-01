@@ -1,0 +1,59 @@
+@tool
+class_name UiLookDef
+extends Resource
+## ВИД МЕНЮ, ОКОН И ИГРОВОГО ЭКРАНА: светлое стекло с тёмно-синими буквами или белые буквы прямо на мире.
+## Файл — config/ui_look.tres, в пульте: P → «Мир» → «Экран и звук» → «★ Вид меню и окон». Всё меняется сразу.
+## Делает это scripts/ui/ui_look.gd: сами окна о новом виде не знают, их цвета переводят шейдеры scenes/ui/light_*.gdshader.
+## Сам пульт (P) всегда прежний: в нём должно быть видно, даже если цвета выбраны неудачно.
+
+## вкл — светлый вид; выкл — всё как раньше, тёмное
+@export var enabled := true
+@export_enum("Прежний тёмный", "Воздух — белые буквы без окон", "Молочное стекло") var menu := 2      ## ГЛАВНОЕ МЕНЮ
+@export_enum("Прежний тёмный", "Воздух — белые буквы без окон", "Молочное стекло") var windows := 2   ## ОКНА: инвентарь, крафт, бестиарий, настройки, разговор
+@export_enum("Прежний тёмный", "Воздух — белые буквы без окон", "Молочное стекло") var hud := 2       ## ИГРОВОЙ ЭКРАН: полоски, карта, цель, нижний ряд
+
+@export_group("Цвета стекла")
+@export var ink := Color(0.1, 0.15, 0.29)            ## БУКВЫ на стекле (чёрные — поставь чёрный)
+@export var paper := Color(0.97, 0.98, 1.0)           ## ЦВЕТ окон
+@export_range(0.3, 1.0, 0.01) var paper_solid := 0.9  ## насколько плотные окна: меньше — прозрачнее, но хуже читается
+@export_range(0.2, 1.0, 0.01) var hud_solid := 0.84   ## то же для плашек на игровом экране
+@export var accent := Color(0.42, 0.62, 0.95)         ## ромбик у выбранного
+@export var gold := Color(0.6, 0.41, 0.06)            ## золото и всё жёлтое на светлом
+
+@export_group("Цвета «Воздуха»")
+@export var air_ink := Color(1, 1, 1)                 ## БУКВЫ прямо на мире
+@export var air_shadow := Color(0.1, 0.16, 0.4, 0.75) ## мягкая тень под ними: гуще — читается лучше
+
+@export_group("Яркость и свет")
+@export_range(0.5, 1.5, 0.01) var bright := 1.0       ## ЯРКОСТЬ окон: больше — белее, меньше — спокойнее
+@export_range(0.0, 1.5, 0.05) var glow := 0.7         ## свечение вокруг окон
+@export_range(0.0, 1.0, 0.01) var veil := 0.22        ## светлая дымка на мире под окнами
+@export_range(0, 200, 1) var motes := 46              ## точки света в меню и инвентаре, штук
+@export_range(0.3, 3.0, 0.1) var mote_size := 1.0     ## их размер
+@export_range(0, 12, 1) var feathers := 3             ## перья, штук
+
+@export_group("Полоски HP, ST и MP")
+@export var hp := Color(0.93, 0.24, 0.4)              ## HP
+@export var st := Color(0.95, 0.63, 0.1)              ## ST
+@export var mp := Color(0.2, 0.5, 0.98)               ## MP
+@export var xp := Color(0.35, 0.75, 0.35)             ## XP
+@export_range(1.0, 14.0, 0.5) var bar := 5.0          ## толщина полосок, px
+@export_range(12, 30, 1) var bar_font := 18           ## размер букв и цифр
+
+@export_group("Главное меню: расстояния")
+@export_range(0, 30, 1) var menu_gap := 0             ## просвет между кнопками, px
+@export_range(28, 70, 1) var menu_row := 40           ## высота кнопки, px
+@export_range(240, 600, 10) var menu_width := 340     ## ширина окна с кнопками, px
+
+@export_group("Инвентарь")
+@export var hero_center := true                       ## герой посередине, вещи вокруг, вместо таблицы три числа (без галочки — прежние ячейки и таблица)
+
+@export_group("Подвинуть части экрана (вправо, вниз), px")
+@export var bars_move := Vector2i.ZERO                ## полоски и друзья
+@export var place_move := Vector2i.ZERO               ## время и место сверху
+@export var map_move := Vector2i.ZERO                 ## мини-карта
+@export var goal_move := Vector2i.ZERO                ## цель под картой
+@export var hotbar_move := Vector2i.ZERO              ## нижний ряд вещей
+@export var hints_move := Vector2i.ZERO               ## подсказки справа внизу
+@export var title_move := Vector2i.ZERO               ## главное меню: название игры
+@export var buttons_move := Vector2i.ZERO             ## главное меню: кнопки

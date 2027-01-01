@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/06b_item_card.gd"
+extends "res://scripts/dungeon/06c_light_inv.gd"
 # ГЛУБИНЫ · подземелье · генерация карты, геометрия стен/пола, свет, бочки, частицы
 # Цепочка файлов: 01_data → 02_api → … → 13_hud → dungeon.gd (каждый расширяет предыдущий).
 
