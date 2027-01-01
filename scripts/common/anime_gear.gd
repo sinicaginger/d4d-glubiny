@@ -639,7 +639,10 @@ static func dress(sk: Skeleton3D, bones: Dictionary, turn: Basis, list: Array, f
 			var i := sk.find_bone(bones.get(s + HELP[h][0], ""))
 			if i < 0:
 				continue
-			var n := sk.add_bone("gear_%s_%s" % [h, "L" if s == "left" else "R"])
+			var nb := "gear_%s_%s" % [h, "L" if s == "left" else "R"]
+			var n := sk.find_bone(nb)      # герой, собранный из частей, переодевается на том же скелете
+			if n < 0:
+				n = sk.add_bone(nb)
 			sk.set_bone_parent(n, sk.get_bone_parent(i))
 			sk.set_bone_rest(n, sk.get_bone_rest(i))
 			sk.reset_bone_pose(n)

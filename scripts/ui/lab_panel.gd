@@ -83,6 +83,7 @@ func _ready() -> void:
 	_ttl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(_ttl)
 	var run := CheckBox.new()
+	_run = run
 	run.text = "игра идёт"
 	run.tooltip_text = "Выкл — пока пульт открыт, всё стоит на паузе. Вкл — враги дерутся, и видно, что меняет ползунок"
 	run.button_pressed = g.lab_run
@@ -98,6 +99,8 @@ func _ready() -> void:
 		sb.content_margin_left = 7
 		sb.content_margin_right = 7
 		_tabs.add_theme_stylebox_override(st, sb)
+	_quick = HBoxContainer.new()
+	vb.add_child(_quick)
 	vb.add_child(_tabs)
 	_arena = _page("Арена")
 	world = (load("res://scripts/ui/lab_world.gd") as GDScript).new()
@@ -136,6 +139,67 @@ func _ready() -> void:
 		refresh())
 	_back_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bot.add_child(_back_btn)
+
+# ───── поверх главного меню и окна создания героя (g.lab_at) ─────
+
+const MOTION := "res://config/hero_motion.tres"
+const MENU_BG := "Главное меню: фон"
+const SPOTS := {"menu": ["Вид меню", "Фон за меню"], "create": ["Поза героя", "Камера и свет"]}
+var _quick: HBoxContainer      # кнопки к тому, ради чего пульт здесь открывают
+var _run: CheckBox
+var _stood := ""
+
+func stand(at: String) -> void:
+	_quick.visible = at != ""
+	_run.visible = at == ""
+	for p: Control in [_arena.get_parent().get_parent(), _items]:      # звать врагов и брать вещи здесь некому
+		_tabs.set_tab_hidden(_tabs.get_tab_idx_from_control(p), at != "")
+	if _stood != at:
+		_stood = at
+		_wipe(_quick)
+		if at != "":
+			for n: String in SPOTS[at]:
+				var b := _button(n, go_spot.bind(n))
+				b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				_quick.add_child(b)
+			go_spot(SPOTS[at][0])
+			return
+	refresh()
+
+func go_spot(n: String) -> void:
+	_find = ""
+	_cfg_find.text = ""
+	match n:
+		"Вид меню": _go_world(world.LOOKS)
+		"Поза героя":
+			sub_open[MOTION] = _stance()
+			_go_world(MOTION)
+		"Фон за меню": _go_cfg("Камера и экран", MENU_BG)
+		"Камера и свет": _go_cfg("Облик", "Создание героя")
+	refresh()
+
+func _go_world(path: String) -> void:
+	_tabs.current_tab = 0
+	world.call("_open", world.call("_find_page", path), "")
+
+func _go_cfg(tab: String, group: String) -> void:
+	_tabs.current_tab = 2
+	_cfg_tab = tab
+	_group = group
+
+# у светлых и тёмных стойка своя
+func _stance() -> String:
+	return "Стойка тёмных" if g.create_ui != null and g.create_ui.call("_val", "mk_race") == 1 else "Стойка светлых"
+
+func race_changed() -> void:
+	if String(sub_open.get(MOTION, "")).begins_with("Стойка") and sub_open[MOTION] != _stance():
+		sub_open[MOTION] = _stance()
+		if _tabs.current_tab == 0:
+			refresh()
+
+func _exit_tree() -> void:
+	if is_instance_valid(g):
+		Game.lab_unsaved = g._lab_changes()
 
 # ───── вкладки ─────
 
@@ -395,6 +459,13 @@ func _fill_cfg() -> void:
 		_fill_main()
 	else:
 		_fill(_cfg_rows, g.LAB_GC, _group, _find)
+	if g.lab_at == "menu" and _group == MENU_BG and _find == "":
+		_cfg_rows.add_child(_button("Перестроить фон", func() -> void:
+			Game.lab_again = "Фон за меню"
+			Game.go(Game.SCENE_MENU)))
+		_cfg_rows.move_child(_cfg_rows.get_child(-1), 0)
+		_cfg_rows.add_child(_note("Камера и час видны сразу. Другой сид и галочки фона — после «Перестроить фон»."))
+		_cfg_rows.move_child(_cfg_rows.get_child(-1), 0)
 
 static func in_main(nm: String) -> bool:
 	return MAIN_ROWS.any(func(r: Array) -> bool: return r.find(nm) > 0)

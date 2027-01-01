@@ -104,6 +104,36 @@ static func diamond(ci: CanvasItem, at: Vector2, r: float, c: Color, rim := true
 static func _rhomb(at: Vector2, r: float) -> PackedVector2Array:
 	return PackedVector2Array([at + Vector2(0, -r), at + Vector2(r, 0), at + Vector2(0, r), at + Vector2(-r, 0)])
 
+## тонкая светящаяся линия с ромбиком под названием игры: в «Воздухе», в главном меню и на паузе
+static func title_line(t: Label, place: String) -> void:
+	var l := Control.new()
+	l.set_meta("look_self", false)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.set_anchors_preset(Control.PRESET_FULL_RECT)
+	t.add_child(l)
+	me.changed.connect(l.queue_redraw)
+	l.draw.connect(func() -> void:
+		if mode(place) != AIR or not def().title_line:
+			return
+		var px := t.get_theme_font_size("font_size")
+		var half := t.get_theme_font("font").get_string_size(t.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x * 0.5
+		var mid := Vector2(l.size.x * 0.5, l.size.y * 0.5 + px * 0.56)
+		var c := def().air_ink
+		_even_line(l, mid + Vector2(0, 1), half, Color(def().air_shadow, 0.16), 7.0)
+		_even_line(l, mid, half, Color(c, 0.2), 5.0)
+		_even_line(l, mid, half, c, 2.0)
+		diamond(l, mid, 6.0, c))
+
+# линия ровная посередине, тает только у концов
+static func _even_line(ci: CanvasItem, mid: Vector2, half: float, c: Color, w: float) -> void:
+	var z := Color(c, 0.0)
+	var h := Vector2(0, w * 0.5)
+	var a := Vector2(half, 0)
+	var b := Vector2(half * 0.64, 0)
+	ci.draw_rect(Rect2(mid - b - h, b * 2.0 + h * 2.0), c)
+	for k: float in [-1.0, 1.0]:
+		ci.draw_polygon(PackedVector2Array([mid + b * k - h, mid + a * k - h, mid + a * k + h, mid + b * k + h]), PackedColorArray([c, z, z, c]))
+
 ## цвет ромбика: на стекле — из настройки, в «Воздухе» — белый
 static func accent(place: String) -> Color:
 	return def().air_ink if mode(place) == AIR else def().accent

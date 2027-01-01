@@ -76,6 +76,41 @@ static func dress(sk: Skeleton3D, nm: String, worn := [], look: HeroLookDef = nu
 	me._build(sk, src, worn, nm)
 	return true
 
+## герой уже собран из частей, поменяли одну из них: остальное живёт дальше, волосы, поза и моргание не начинаются заново.
+## Кости те же — меняются только сетки и размеры; кости другие (новая причёска, хвост) — новая модель подхватывает движение прежней.
+## false — переодеть обычным путём
+static func change(sk: Skeleton3D, nm: String, worn := [], look: HeroLookDef = null) -> bool:
+	var was := sk.get_node_or_null("VrmHero") as VrmHero
+	if nm != HeroMaker.NAME or was == null or was._file != nm or not was.is_inside_tree():
+		return false
+	var src := HeroMaker.src(look)
+	if src.is_empty():
+		return false
+	if is_same(src["mats"], was._src.get("mats")) and src["tall"] == was._tall and worn.is_empty() and was._worn.is_empty():
+		return true      # сменили краску: материалы общие, уже перекрашены
+	var pose := []      # поза героя не сбивается
+	for i in sk.get_bone_count():
+		pose.append([sk.get_bone_pose_position(i) - sk.get_bone_rest(i).origin, sk.get_bone_pose_rotation(i), sk.get_bone_pose_scale(i)])
+	var me := was
+	if was._same(src):
+		was._swap(src)
+	else:
+		me = VrmHero.new()
+		me.set_meta("hero_vox", true)
+		me._t = was._t
+	me._pose = pose
+	me._build(sk, src, worn, nm)
+	if me != was:
+		var h := was._my.get_node_or_null("Hair") as HairSwing
+		var h2 := me._my.get_node_or_null("Hair") as HairSwing
+		if h != null and h2 != null:
+			h2.take(h)
+		sk.skeleton_updated.disconnect(was._follow)
+		sk.remove_child(was)
+		was.queue_free()
+		me.name = "VrmHero"
+	return true
+
 # ───── чтение файла ─────
 
 static func _load(path: String) -> Dictionary:
@@ -225,6 +260,11 @@ static var _lays := {}              # [сетка, направление] → �
 const UMB := 0.05                   # полутолщина ручки зонта, м
 const REACH := 0.06                 # дальше этого от ладони ручка не отходит, м: толстая вещь пальцами не обхватится
 
+var _src := {}                      # из чего собран
+var _file := ""
+var _tall := 0.0
+var _worn := []
+var _pose: Array = []               # поза скелета героя, которую сборка должна вернуть
 var _sk: Skeleton3D                 # скелет героя
 var _my: Skeleton3D                 # скелет модели
 var _pairs: Array = []              # [кость модели, кость героя, поворот покоя, родитель]
@@ -251,7 +291,13 @@ var _t := 0.0
 
 func _build(sk: Skeleton3D, src: Dictionary, worn := [], file := "") -> void:
 	_sk = sk
-	_my = (src["sk"] as Skeleton3D).duplicate()
+	_src = src
+	_file = file
+	_tall = src.get("tall", TALL)
+	_worn = worn
+	var fresh := _my == null
+	if fresh:
+		_my = (src["sk"] as Skeleton3D).duplicate()
 	var bones: Dictionary = src["bones"]
 	var at := func(k: String) -> int: return _my.find_bone(bones.get(k, ""))
 	# размер — по росту, лицом туда же, куда герой
@@ -264,7 +310,8 @@ func _build(sk: Skeleton3D, src: Dictionary, worn := [], file := "") -> void:
 	var k: float = src.get("tall", TALL) / maxf(top, 0.1)
 	var turn := Basis(Vector3.UP, PI if src["old"] else 0.0)
 	_my.transform = Transform3D(turn.scaled(Vector3.ONE * k), Vector3.ZERO)
-	add_child(_my)
+	if fresh:
+		add_child(_my)
 	var rest := func(i: int) -> Vector3: return turn * _my.get_bone_global_rest(i).origin * k
 	# кости героя встают на места костей модели: руки держат предметы там, где видна ладонь
 	var spot := {}
@@ -289,6 +336,11 @@ func _build(sk: Skeleton3D, src: Dictionary, worn := [], file := "") -> void:
 		var up: Vector3 = spot.get(sk.get_bone_name(p), Vector3.ZERO) if p >= 0 else Vector3.ZERO
 		sk.set_bone_rest(i, Transform3D(sk.get_bone_rest(i).basis, spot[nm] - up))
 	sk.reset_bone_poses()
+	for i in _pose.size():
+		sk.set_bone_pose_position(i, sk.get_bone_rest(i).origin + _pose[i][0])
+		sk.set_bone_pose_rotation(i, _pose[i][1])
+		sk.set_bone_pose_scale(i, _pose[i][2])
+	_pose = []
 	for b: String in MAP:
 		var i: int = at.call(b)
 		var j := sk.find_bone(MAP[b])
@@ -335,10 +387,69 @@ func _build(sk: Skeleton3D, src: Dictionary, worn := [], file := "") -> void:
 		if not String(q[0]).contains("Skirt"):      # полы одежды держатся ног, им качаться нельзя
 			_chains.append(q)
 	_body = {"head": _head, "neck": _neck, "chest": at.call("chest"), "hips": at.call("hips"), "arm_l": at.call("leftUpperArm"), "arm_r": at.call("rightUpperArm")}
+	if not fresh:
+		var hs := _my.get_node_or_null("Hair") as HairSwing
+		if hs != null:
+			hs.refit(_body)
+		_follow()
+		return
 	sk.add_child(self)
 	if not sk.skeleton_updated.is_connected(_follow):
 		sk.skeleton_updated.connect(_follow)
 	_follow()
+
+# те же кости и те же пряди?
+func _same(src: Dictionary) -> bool:
+	var s: Skeleton3D = src["sk"]
+	if src["springs"] != _src["springs"] or s.get_bone_count() > _my.get_bone_count():
+		return false
+	for i in s.get_bone_count():
+		if s.get_bone_name(i) != _my.get_bone_name(i) or s.get_bone_parent(i) != _my.get_bone_parent(i):
+			return false
+	return s.get_bone_count() == _my.get_bone_count() or _my.get_bone_name(s.get_bone_count()).begins_with("gear_")
+
+# размеры костей и сетки — новые, всё остальное на месте. Дальше _build заново считает посадку
+func _swap(src: Dictionary) -> void:
+	var s: Skeleton3D = src["sk"]
+	for i in s.get_bone_count():
+		var a := _my.get_bone_rest(i)
+		var b := s.get_bone_rest(i)
+		if a == b:
+			continue
+		var turned := a.basis.get_rotation_quaternion().inverse() * _my.get_bone_pose_rotation(i)
+		_my.set_bone_rest(i, b)
+		_my.set_bone_pose_position(i, b.origin)
+		_my.set_bone_pose_rotation(i, b.basis.get_rotation_quaternion() * turned)
+	var old := {}
+	for mi: MeshInstance3D in _my.find_children("*", "MeshInstance3D", false, false):
+		if String(mi.name).begins_with("Gear_"):
+			_my.remove_child(mi)
+			mi.free()
+		else:
+			old[String(mi.name)] = mi
+	for mi: MeshInstance3D in s.find_children("*", "MeshInstance3D", false, false):
+		var nm := String(mi.name)
+		if old.has(nm):
+			var to: MeshInstance3D = old[nm]
+			to.mesh = mi.mesh
+			to.cast_shadow = mi.cast_shadow
+			if mi.has_meta("top"):
+				to.set_meta("top", mi.get_meta("top"))
+			elif to.has_meta("top"):
+				to.remove_meta("top")
+			old.erase(nm)
+		else:
+			_my.add_child(mi.duplicate())
+	for mi: MeshInstance3D in old.values():
+		_my.remove_child(mi)
+		mi.free()
+	for q: Array in [_pairs, _faces, _lids, _chains]:
+		q.clear()
+	for q: Dictionary in [_more, _hands, _tube]:
+		q.clear()
+	_held = false
+	_curl = 0.0
+	_soft = 0.0
 
 # пальцы чуть согнуты: прямые выглядят куклой
 func _fingers(bones: Dictionary, turn: Basis) -> void:

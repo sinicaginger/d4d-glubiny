@@ -621,6 +621,8 @@ func save() -> void:
 		return                   # что-то не сохранилось, об этом уже сказано
 	if seen:
 		g.hot_waits = false      # мир для прогулки уже с этими правками
+	if g.lab_at != "":
+		return                   # write уже сказал
 	_msg.text = "Сохранено. По этим правилам создаются все новые миры, у тебя и у игроков.%s" % (" Здесь видно не всё: остальное появится, когда зайдёшь в этот мир снова." if g.hot_waits else "")
 
 func _ask_this() -> void:
@@ -1584,12 +1586,15 @@ func count() -> void:
 	var wait: bool = g.hot_waits
 	_b_write.disabled = n == 0
 	_b_try.disabled = g.try_biome != null
+	_b_try.visible = g.lab_at == ""      # из меню гулять некому
 	_b_back.visible = Game.trial()
 	var m := _b_more.get_popup()
 	m.set_item_disabled(0, n == 0)
 	m.set_item_disabled(1, _undo.is_empty())
-	m.set_item_disabled(2, Game.trial() or g.try_biome != null or n > 0)     # сначала сохранить
-	if n > 0:
+	m.set_item_disabled(2, Game.trial() or g.try_biome != null or n > 0 or g.lab_at != "")     # сначала сохранить
+	if n > 0 and g.lab_at != "":
+		_msg.text = "Изменено: %d. Чтобы осталось, нажми «Сохранить»." % n
+	elif n > 0:
 		_msg.text = "Изменено: %d. «Погулять» — пройтись по такому миру, ничего не сохраняя. «Сохранить» — так будет во всех новых мирах." % n
 	elif Game.trial():
 		_msg.text = "Ты на прогулке: твой мир и герой целы. «Вернуться» — обратно к ним."
@@ -2191,18 +2196,22 @@ func write() -> void:
 		if was.is_empty():
 			bad.append("world.tres")
 	_undo_push(before)
+	_late = false
 	if sky:
 		Game.set_world_opt("skyway", true)   # хайвей этого мира снова слушается своей галочки
 	await _apply(before.keys())
 	fill()
 	if not bad.is_empty():
 		_msg.text = "Не сохранилось: %s. Файл занят или защищён." % ", ".join(bad)
+	elif _late:
+		_msg.text = "Сохранено. Мир за окном этого пока не покажет: увидишь, когда зайдёшь в игру."
 	elif land > 0:
 		_msg.text = "Сохранено. Новые миры будут такими, и у игрока тоже."
 	elif n > 0 and not g.hot_waits:
 		_msg.text = "Сохранено. Не забудь закоммитить."
 	g.hot_kept = 0
 
+var _late := false              # сохранено поверх меню или создания, а увидеть это можно только в новом мире
 # файлы на диске новые: пусть игра их возьмёт
 func _apply(paths: Array) -> void:
 	if paths.any(func(p: String) -> bool: return p.begins_with(LabLang.DIR)):
@@ -2211,6 +2220,9 @@ func _apply(paths: Array) -> void:
 		paths = paths.filter(func(p: String) -> bool: return not p.begins_with(LabLang.DIR))
 		if paths.is_empty():
 			return
+	if g.lab_at != "":
+		_late = g._lab_wrote_over(paths)
+		return
 	if not g.surface:
 		g._lab_wrote(paths)
 		return
