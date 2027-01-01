@@ -259,7 +259,7 @@ func _fly_tick(delta: float) -> void:
 				e["wander_t"] = 0.0
 
 # ───── ВИДНО, ЧТО МОЖНО КИНУТЬ ─────
-# Над вещью в руке — клавиша и летящая дуга. Держишь — светится. Зовёт _layout_hud (13_hud.gd).
+# У имени вещи над хотбаром — клавиша и летящая дуга. Держишь — светится. Зовёт _layout_hud (13_hud.gd).
 
 func _th_mark_put() -> void:
 	var on := _phys().throw_mark and hot_sel < hot_slots.size() and (hot_slots[hot_sel]["p"] as Control).visible and _can_throw() and not driving and not riding and not swimming
@@ -274,7 +274,9 @@ func _th_mark_put() -> void:
 	_th_mark.visible = on
 	if not on:
 		return
-	_th_mark.position = (hot_slots[hot_sel]["p"] as Control).position + Vector2(0, -28)
+	var nm := hud_ui.get_node("%Weapon") as Label   # рядом с именем вещи над хотбаром
+	var wide := nm.get_theme_font("font").get_string_size(nm.text, HORIZONTAL_ALIGNMENT_LEFT, -1, nm.get_theme_font_size("font_size")).x
+	_th_mark.global_position = nm.get_global_rect().get_center() + Vector2(wide * 0.5 + 8.0, -12.0)
 	var look := _phys().key_throw + ("1" if _throw_t >= 0.0 else "")
 	if look != _th_key:
 		_th_key = look
