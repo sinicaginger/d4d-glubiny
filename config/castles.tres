@@ -4,5 +4,5 @@
 
 [resource]
 script = ExtResource("1")
-enabled = true
+enabled = false
 many = 1.0

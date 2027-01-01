@@ -8,9 +8,9 @@
 [ext_resource type="Resource" path="res://config/hero_start.tres" id="12_start"]
 [ext_resource type="Script" uid="uid://b3b5n1ewm3xdw" path="res://scripts/config/location_def.gd" id="31_jbcs4"]
 [ext_resource type="Resource" path="res://config/locations/crypt.tres" id="32_vro2u"]
-[ext_resource type="Resource" path="res://config/locations/forest.tres" id="33_7v3nw"]
+[ext_resource type="Resource" uid="uid://i8ea42o8irri" path="res://config/locations/forest.tres" id="33_7v3nw"]
 [ext_resource type="Resource" path="res://config/locations/shroom.tres" id="34_g6kne"]
-[ext_resource type="Resource" path="res://config/locations/flooded.tres" id="35_kn4sd"]
+[ext_resource type="Resource" uid="uid://cxgjt0riyjmm3" path="res://config/locations/flooded.tres" id="35_kn4sd"]
 [ext_resource type="Resource" path="res://config/locations/forge.tres" id="36_yt45y"]
 [ext_resource type="Resource" path="res://config/locations/abyss.tres" id="37_4jlv7"]
 [ext_resource type="Resource" path="res://config/locations/tower.tres" id="38_lxaxo"]
@@ -61,7 +61,6 @@ hero_start = ExtResource("12_start")
 gravity = 15.0
 jump_velocity = 8.0
 wall_climb = false
-start_umbrella = false
 sit_cam_height = 0.7999999999999999
 sit_cam_distance = 2.7
 sit_cam_fov = 70.0
