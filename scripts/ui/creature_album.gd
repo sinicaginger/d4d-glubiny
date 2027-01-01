@@ -10,8 +10,6 @@ const TIMES := ["в любое время", "днём", "ночью", "на ра
 const TEMPERS := ["пугливое", "любопытное: посиди тихо, само подойдёт", "упрямое: увернись от лба или закройся щитом"]
 const COLS := 4
 const ROWS := 2
-const WIDE := 1240.0       # шире окно не бывает
-const TALL := 760.0
 
 var g: Node
 var tab := 0       # 0 — существа, 1 — враги
@@ -33,7 +31,7 @@ func open() -> void:
 	fill()
 
 func _state() -> int:
-	return [tab, page, at, _pages, _area(), get_viewport().get_screen_transform().get_scale(), g.cr_book, g.cr_team, g.beast_met, g.beast_kills, g.menu_fresh.get("album", {}),
+	return [tab, page, at, _pages, _area(), UiLook.def().cards_pad, UiLook.def().cards_gap, UiLook.def().cards_tabs, get_viewport().get_screen_transform().get_scale(), g.cr_book, g.cr_team, g.beast_met, g.beast_kills, g.menu_fresh.get("album", {}),
 		g.surface, Game.sv.get("lang"), g.get("_lab_times"), g.cr_book.keys().map(func(id: String) -> Dictionary: return g._gr_view(id))].hash()
 
 func fill() -> void:
@@ -60,14 +58,15 @@ func fill() -> void:
 	at = clampi(at, -1, _list.size() - 1)
 	_sig = _state()
 	var area := _area()
+	var pad := UiLook.def().cards_pad
 	var m := MarginContainer.new()
 	for s: String in ["left", "right", "top", "bottom"]:
-		m.add_theme_constant_override("margin_" + s, 16 if s == "top" or s == "bottom" else 14)
+		m.add_theme_constant_override("margin_" + s, pad if s == "top" or s == "bottom" else pad - 2)
 	add_child(m)
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 12)
 	m.add_child(vb)
-	var inner := area - Vector2(28, 32)
+	var inner := area - Vector2(pad * 2 - 4, pad * 2)
 	if at >= 0:
 		vb.custom_minimum_size = inner
 		_one(vb, inner)
@@ -77,8 +76,8 @@ func fill() -> void:
 		var deck := CardDeck.new()
 		vb.add_child(deck)
 		var deck_h := inner.y - head.get_combined_minimum_size().y - 12.0
-		_card_w = (inner.x - CardDeck.ARROW * 2.0 - CardDeck.GAP * (COLS - 1)) / COLS
-		_pic_h = (deck_h - CardDeck.DOTS - 6.0 - CardDeck.GAP * (ROWS - 1)) / ROWS - 20.0 - Game.ui_px(20) * 1.3 - Game.ui_px(15) * 2.5
+		_card_w = (inner.x - CardDeck.ARROW * 2.0 - UiLook.def().cards_gap * (COLS - 1)) / COLS
+		_pic_h = (deck_h - CardDeck.DOTS - 6.0 - UiLook.def().cards_gap * (ROWS - 1)) / ROWS - 20.0 - Game.ui_px(20) * 1.3 - Game.ui_px(15) * 2.5
 		deck.turned.connect(func(p: int) -> void: _pages[tab] = p)
 		deck.setup(Vector2(inner.x, deck_h), COLS, ROWS, _list.size(), int(_pages[tab]), _small)
 	_center()
@@ -88,14 +87,15 @@ func fill() -> void:
 
 # сколько места есть под вкладками меню
 func _area() -> Vector2:
+	var d := UiLook.def()
 	var scr := get_viewport().get_visible_rect().size
-	return Vector2(minf(scr.x - 40.0, WIDE), minf(scr.y - maxf(float(g.call("_menu_top")), 16.0) - 18.0, TALL)).floor()
+	return Vector2(minf(scr.x - d.cards_side * 2.0, d.cards_wide), minf(scr.y - maxf(float(g.call("_menu_top")), 16.0) - d.cards_bottom, d.cards_tall)).floor()
 
 func _center() -> void:
 	reset_size()
 	var scr := get_viewport().get_visible_rect().size
 	var top := maxf(float(g.call("_menu_top")), 16.0)
-	position = Vector2((scr.x - size.x) * 0.5, top + maxf(0.0, (scr.y - top - 18.0 - size.y) * 0.5)).round()
+	position = Vector2((scr.x - size.x) * 0.5, top + maxf(0.0, (scr.y - top - UiLook.def().cards_bottom - size.y) * 0.5)).round()
 
 ## Esc на странице зверя возвращает к карточкам. false — возвращаться некуда, меню закроется
 func back() -> bool:
