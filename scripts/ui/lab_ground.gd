@@ -13,7 +13,7 @@ const PARTS := [
 		["snow_ripples", "snow_ripple_size", "snow_waves", "snow_waves_size", "snow_ripple_turn", "snow_ripple_curve", "snow_ripple_sharp", "snow_ripple_patchy"]],
 	["Тени и цвет гребешков", ["ripple_dark", "sand_shade", "sand_top"], ["snow_ripple_dark", "snow_shade", "snow_top"]],
 	["Пятна и зернистость", ["sand_spots", "sand_spots_size", "sand_grain", "sand_pic"], ["snow_spots", "snow_spots_size", "snow_grain", "snow_pic"]],
-	["Блеск", ["glitter", "glitter_size", "sand_sheen", "sand_rim", "ripple_shore"], ["snow_glitter", "snow_glitter_size", "snow_sheen", "snow_rim"]],
+	["Блеск", ["glitter", "glitter_size", "sand_sheen", "sand_rim"], ["snow_glitter", "snow_glitter_size", "snow_sheen", "snow_rim"]],
 ]
 const SNOW_DUNES := {"dune_height": "Высота сугробов, м (0 — нет). У воды и у гор они сходят на нет", "dune_width": "От гребня до гребня, м. Шире — положе",
 	"dune_turn": "Куда ветер гонит сугробы, градусов: с этой стороны склон крутой", "dune_sharp": "Гребень: 0 — круглый сугроб, 1 — острая кромка", "dune_curve": "Гребни изгибаются: 0 — ровные валы, 1 — петляют",
@@ -33,7 +33,7 @@ static func kind(g: Node, b: SurfaceBiomeDef) -> String:
 static func bio(w: Control, it: Array) -> SurfaceBiomeDef:
 	var b := (it[2] as SurfaceBiomeDef).duplicate() as SurfaceBiomeDef
 	var pre := _pre(it)
-	for nm: String in BIO:
+	for nm: String in BIO + ["beach_color"]:
 		b.set(nm, w.val(it[0], pre + nm))
 	return b
 
@@ -108,6 +108,9 @@ static func fill(w: Control, rows: Control) -> void:
 	rows.add_child(ui._label("Сугробы: сам рельеф" if k == "snow" else "Дюны: сам рельеф", 17))
 	for nm: String in DUNES:
 		add.call(path, pre + nm, SNOW_DUNES[nm] if k == "snow" else "")
+	rows.add_child(ui._button("Песок у озёр: цвет, ширина, мокрый край →", func() -> void:
+		w._shore_file = path
+		w._open(w._find_page(LabShore.KEY), "")))
 	rows.add_child(ui._button("Картинка земли: размер, поворот, сдвиг →", func() -> void:
 		w._tex = "%s|%sground" % [path, pre]
 		w._open(w._find_page("tex"), "")))

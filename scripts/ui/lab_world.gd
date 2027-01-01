@@ -106,8 +106,8 @@ const SWITCHES := [
 # вкладки «Мира»: [название, заголовки из SWITCHES, страницы (путь из PAGES или название)]. Новая галочка под знакомым заголовком
 # сама попадёт на его вкладку; заголовок или страница, которых здесь нет, соберутся на вкладке «Остальное»
 const TABS := [
-	["Земля", [], [LAND, LabGround.PAGE, LabFairy.PAGE, "★ Биомы", BIOMES, "★ Текстуры: размер и расположение", GROUND, CLIFFS, REAL, "res://config/water.tres", "Мир: Основное", "Мир: Карта: размер и земля", "Мир: Скалы и горы",
-		"Мир: Сказочный рельеф", "Мир: Вода", "Мир: Край мира: пляж и океан", "Мир: Биомы и земли"]],
+	["Земля", [], [LAND, LabGround.PAGE, LabShore.PAGE, LabFairy.PAGE, "★ Биомы", BIOMES, "★ Текстуры: размер и расположение", GROUND, CLIFFS, REAL, "res://config/water.tres", "Мир: Основное", "Мир: Карта: размер и земля", "Мир: Скалы и горы",
+		"Мир: Сказочный рельеф", "Мир: Край мира: пляж и океан", "Мир: Биомы и земли"]],
 	["Что есть в игре", [], [LabStuff.PAGE]],
 	["Страшная ночь", [], [LabDread.PAGE]],
 	["Сколько и где", ["Как далеко друг от друга", "Сколько всего вокруг", "Находки, привалы с костром и загадки: сколько каждых"], []],
@@ -203,6 +203,8 @@ var _tex := GROUND + "|rock"      # какую картинку крутим: ф
 var _look_file := ""             # чью землю крутим на странице «★ Вид земли»
 var _look_kind := ""             # песок это, снег или луг
 var _look_view: GroundPreview    # её превью
+var _shore_file := ""            # берег какого биома открыт на странице «★ Песок у озёр»
+var _shore_view: ShorePreview     # её превью
 var _fairy_file := ""            # какое растение открыто на странице «★ Деревья и кусты»
 var _fairy_kind := ""
 var _fairy_view: FairyView       # его превью
@@ -228,7 +230,7 @@ func setup() -> void:
 	var u: Variant = JSON.parse_string(FileAccess.get_file_as_string(UNDO)) if FileAccess.file_exists(UNDO) else null
 	if u is Array:
 		_undo = u
-	_topics = [["★ Главные настройки", "", ""], ["★ Биомы", BIOMES, "list"], ["★ Наборы мира и отмена", "", ""], [LAND, "", "land"], ["★ Текстуры: размер и расположение", GROUND, "tex"], ["★ Небо и туман биомов", BIOMES, "sky"], [LabGround.PAGE, "", "look"], [LabFairy.PAGE, "", LabFairy.KEY], [LabFriends.PAGE, "", "walk"], [LabFriends.WHERE, "", "where"], [LabMobs.PAGE, "", "mobs"], [NAMES_PAGE, "", "names"], [LabStuff.PAGE, "", "stuff"]]
+	_topics = [["★ Главные настройки", "", ""], ["★ Биомы", BIOMES, "list"], ["★ Наборы мира и отмена", "", ""], [LAND, "", "land"], ["★ Текстуры: размер и расположение", GROUND, "tex"], ["★ Небо и туман биомов", BIOMES, "sky"], [LabGround.PAGE, "", "look"], [LabShore.PAGE, "", LabShore.KEY], [LabFairy.PAGE, "", LabFairy.KEY], [LabFriends.PAGE, "", "walk"], [LabFriends.WHERE, "", "where"], [LabMobs.PAGE, "", "mobs"], [NAMES_PAGE, "", "names"], [LabStuff.PAGE, "", "stuff"]]
 	_topics.append([LabDread.PAGE, "", LabDread.KEY])
 	_topics.append([LabStart.PAGE, "", LabStart.KEY])
 	for pg: Array in PAGES:
@@ -236,7 +238,7 @@ func setup() -> void:
 			_topics.append([pg[0], pg[1], ""])
 	var seen := {}
 	for p: Dictionary in props(W):
-		if not seen.has(p["top"]) and owner_of(W, p["name"]) != "maker":   # раздел, который весь в странице «Земля», отдельной страницей не нужен
+		if not seen.has(p["top"]) and not owner_of(W, p["name"]) in ["maker", LabShore.KEY]:   # раздел, который весь на страницах «Земля» и «Песок у озёр», отдельной страницей не нужен
 			seen[p["top"]] = true
 			_topics.append(["Мир: " + String(p["top"]), W, p["top"]])
 	add_theme_constant_override("separation", 5)
@@ -286,6 +288,10 @@ func setup() -> void:
 	_look_view.hide()
 	add_child(_look_view)
 	_look_view.setup(g, ui)
+	_shore_view = ShorePreview.new()
+	_shore_view.hide()
+	add_child(_shore_view)
+	_shore_view.setup(g, ui)
 	_fairy_view = FairyView.new()
 	_fairy_view.hide()
 	add_child(_fairy_view)
@@ -414,7 +420,7 @@ func _tab_hot(tab: String) -> bool:
 					return true
 			for i: int in pages:
 				var t: Array = _topics[i]
-				if t[2] == "stuff" and LabStuff.has(path, nm) or t[2] == "look" and LabGround.has(path, nm) or t[2] == LabFairy.KEY and LabFairy.has(path, nm) or t[2] == "mobs" and LabMobs.has(path, nm) or t[2] == LabDread.KEY and LabDread.has(path, nm) or t[2] == LabStart.KEY and LabStart.has(path, nm):
+				if t[2] == "stuff" and LabStuff.has(path, nm) or t[2] == "look" and LabGround.has(path, nm) or t[2] == LabShore.KEY and LabShore.has(path, nm) or t[2] == LabFairy.KEY and LabFairy.has(path, nm) or t[2] == "mobs" and LabMobs.has(path, nm) or t[2] == LabDread.KEY and LabDread.has(path, nm) or t[2] == LabStart.KEY and LabStart.has(path, nm):
 					return true
 				if i > 0 and has.call(t[1], path) and (path != W or _prop(path, nm).get("top", "") == t[2]):
 					return true
@@ -451,6 +457,9 @@ func fill() -> void:
 	(_rows.get_parent() as Control).visible = not on_land
 	var on_look: bool = t[2] == "look" and _find == "" and g.surface and g.sg_on
 	var on_fairy: bool = t[2] == LabFairy.KEY and _find == "" and g.surface and g.sg_on
+	var on_shore: bool = t[2] == LabShore.KEY and _find == "" and g.surface and g.sg_on
+	if not on_shore:
+		_shore_view.hide()
 	if not on_fairy:
 		_fairy_view.hide()
 	if not on_look:
@@ -459,12 +468,13 @@ func fill() -> void:
 		_maker.sync()            # файлы могли смениться: отмена записи, набор
 	_maker.visible = on_land
 	_look_view.visible = on_look
+	_shore_view.visible = on_shore
 	_fairy_view.visible = on_fairy and LabFairy.current(self) != ""
 	_head = ui._note("")         # листается вместе со строками
 	_rows.add_child(_head)
 	if g.try_biome != null:
 		_rows.add_child(_try_bar())
-	if g.sky_show != null and (_find != "" or not t[2] in ["sky", "look", LabFairy.KEY]):
+	if g.sky_show != null and (_find != "" or not t[2] in ["sky", "look", LabShore.KEY, LabFairy.KEY]):
 		g._sky_preview(null)   # ушли со страницы неба — вернуть настоящее
 	if _find != "":
 		_fill_find()
@@ -508,6 +518,8 @@ func fill() -> void:
 		_fill_sky()
 	elif t[2] == "look":
 		LabGround.fill(self, _rows)
+	elif t[2] == LabShore.KEY:
+		LabShore.fill(self, _rows)
 	elif t[2] == LabFairy.KEY:
 		LabFairy.fill(self, _rows)
 	elif t[2] == "walk":
@@ -961,7 +973,7 @@ func _is_look(path: String, nm: String) -> bool:
 
 # все картинки поверхностей: [название, файл, начало имён полей, поле картинки]
 func _tex_list() -> Array:
-	var out: Array = [["Скалы и обрывы (cliff)", GROUND, "rock", "rock_tex"], ["Трава: земля под травинками", GROUND, "grass", "grass_tex"], ["Песок и голая земля", GROUND, "sand", "sand_tex"]]
+	var out: Array = [["Скалы и обрывы (cliff)", GROUND, "rock", "rock_tex"], ["Трава: земля под травинками", GROUND, "grass", "grass_tex"]]   # песок — на странице «★ Песок у озёр»
 	for it: Array in _biome_list():
 		var pre := "" if it[1] == "enabled" else "biome/"
 		var ttl: String = (it[2] as SurfaceBiomeDef).title if pre == "" else _title(it[0])
@@ -982,7 +994,7 @@ func _is_tex(path: String, nm: String) -> bool:
 		return nm != "title"
 	if nm.get_file() == "cliff_look":
 		return true
-	if path == GROUND and (nm in ["rock_look", "rock_relief", "rock_detail", "rock_voxels", "rock_voxel_size", "rock_voxel_pic", "rock_voxel_grass", "rock_big", "grass_mix"] or LabGround.has(path, nm)):
+	if path == GROUND and (nm in ["rock_look", "rock_relief", "rock_detail", "rock_voxels", "rock_voxel_size", "rock_voxel_pic", "rock_voxel_grass", "rock_big", "grass_mix"] or LabGround.has(path, nm) or LabShore.has(path, nm)):
 		return true
 	var cut := nm.rfind("_")
 	if cut < 0 or not nm.substr(cut) in ["_size", "_scale", "_stretch", "_turn", "_shift"]:
@@ -1034,17 +1046,7 @@ func _fill_tex() -> void:
 	if note != "":
 		_rows.add_child(ui._note(note))
 	if pic is Texture2D:
-		var h := HBoxContainer.new()
-		var tr := TextureRect.new()
-		tr.texture = pic
-		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
-		tr.custom_minimum_size = Vector2(72, 72)
-		h.add_child(tr)
-		var l: Label = ui._note((pic as Texture2D).resource_path.trim_prefix("res://"))
-		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		h.add_child(l)
-		_rows.add_child(h)
+		_rows.add_child(_thumb(pic))
 	var add := " (прибавляется к общему)" if own else ""
 	var up := "вверх" if pre.get_file() in ["rock", "cliff"] or path == REAL else "на север"
 	for c: Array in [["_size", "Размер: сколько метров занимает одна картинка" + (" (0 — как у общей)" if own else "")],
@@ -1063,10 +1065,23 @@ func _fill_tex() -> void:
 		_rows.add_child(_row(path, _prop(path, "rock_detail")))
 	if path == GROUND and pre == "rock" and look == null:
 		_rows.add_child(_row(path, _prop(path, "rock_big"), "Крупный рисунок поверх мелкого: 0 — картинка ровно как нарисована"))
-	elif path == GROUND and pre == "sand":
-		_rows.add_child(_way_to("look"))
 	elif path == GROUND and pre == "grass":
 		_rows.add_child(_row(path, _prop(path, "grass_mix"), "Подмешать ту же картинку крупнее и под углом: 0 — ровно как нарисована"))
+	_rows.add_child(_way_to(LabShore.KEY))
+
+# картинка и её имя
+func _thumb(pic: Texture2D) -> Control:
+	var h := HBoxContainer.new()
+	var tr := TextureRect.new()
+	tr.texture = pic
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+	tr.custom_minimum_size = Vector2(72, 72)
+	h.add_child(tr)
+	var l: Label = ui._note(pic.resource_path.trim_prefix("res://"))
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(l)
+	return h
 
 # эти две галочки живут в окне «Настройки» (Esc) и действуют сразу
 func _gfx_box(key: String, nm: String) -> void:
@@ -1226,6 +1241,8 @@ func owner_of(path: String, nm: String) -> String:
 			return "names"
 	if _is_sky(path, nm) or path == DAY and nm.contains("/") and FOG_ROWS.has(nm.get_file()):
 		return "sky"
+	if LabShore.has(path, nm):
+		return LabShore.KEY
 	if LabGround.has(path, nm):
 		return "look"
 	if LabFairy.has(path, nm):
@@ -1277,6 +1294,9 @@ func _way_to(o: String, path := "", nm := "") -> Control:
 		"names": return ui._button("Название, русское и английское → Названия мест", func() -> void: _open(_find_page("names"), ""))
 		"sky": return ui._button("Небо и туман по времени суток →", func() -> void: _open_sky(path if path.begins_with(BIOMES) else _sky_file))
 		"tex": return ui._button("Картинки: размер, поворот, порода → Текстуры", func() -> void: _open(_find_page("tex"), ""))
+		LabShore.KEY: return ui._button("Песок у воды: цвет, ширина, мокрый край, картинка → Песок у озёр", func() -> void:
+			_shore_file = path if path.begins_with(BIOMES) else _shore_file
+			_open(_find_page(LabShore.KEY), ""))
 		LabFairy.KEY: return ui._button("Собрать дерево, куст или гриб → Деревья и кусты", func() -> void: _open(_find_page(LabFairy.KEY), ""))
 		"look": return ui._button("Песок, снег, цвет земли, пятна, дюны и сугробы → Вид земли", func() -> void:
 			_look_file = path if path.begins_with(BIOMES) else _look_file
@@ -1524,6 +1544,8 @@ func _title(path: String) -> String:
 func count() -> void:
 	if _look_view != null and _look_view.visible:
 		LabGround.show(self)
+	if _shore_view != null and _shore_view.visible:
+		LabShore.show(self)
 	if _fairy_view != null and _fairy_view.visible:
 		LabFairy.show(self)
 	ui._pick_mark(_strip)
@@ -2226,7 +2248,7 @@ static func patch(text: String, r: Resource, nm: String, v: Variant) -> String:
 		if not text.contains("id=\"%s\"]" % id):
 			var at0 := text.find("\n[ext_resource")
 			at0 = at0 if at0 >= 0 else text.find("\n[")
-			text = text.insert(at0 + 1, "[ext_resource type=\"Resource\" path=\"%s\" id=\"%s\"]\n" % [(v as Resource).resource_path, id])
+			text = text.insert(at0 + 1, "[ext_resource type=\"%s\" path=\"%s\" id=\"%s\"]\n" % ["Texture2D" if v is Texture2D else "Resource", (v as Resource).resource_path, id])
 		v = "ExtResource(\"%s\")" % id
 	elif v is Array and (v as Array).get_typed_script() != null:     # список файлов: объявить каждый и сам класс
 		var parts: Array[String] = []
