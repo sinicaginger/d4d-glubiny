@@ -26,6 +26,7 @@ func _ready() -> void:
 		if visible:
 			_main())
 	AirWindow.make(%Box, "", [$Center/Box/VBox/Header as Control])
+	UiLook.title_line(%Title, "win")
 	UiLook.me.changed.connect(_air)
 	_air()
 

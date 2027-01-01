@@ -43,6 +43,7 @@ extends Resource
 @export_range(12, 30, 1) var bar_font := 18           ## размер букв и цифр
 
 @export_group("Главное меню: расстояния")
+@export var title_line := true                        ## линия с ромбиком под названием игры (в «Воздухе»: меню и пауза)
 @export_range(0, 30, 1) var menu_gap := 0             ## просвет между кнопками, px
 @export_range(18, 40, 1) var menu_font := 25         ## размер букв на кнопках главного меню и паузы
 @export_range(28, 70, 1) var menu_row := 40           ## высота кнопки, px
