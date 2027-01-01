@@ -5,6 +5,8 @@ extends "res://scripts/dungeon/07g_smooth_ground.gd"
 # Глыбы ставятся при входе в мир по карте высот, в сам мир не записываются: появляются и в старых мирах.
 
 const SR_KINDS := 6
+const SR_FLAT := 3          # ещё столько заготовок для пластов: ровное лицо во всю ширину
+const SR_LAYER := 5.5       # м: через столько по высоте выходит следующий пласт
 const SR_GROUP := 64.0      # м: сколько склона в одной кучке копий
 const SR_S := 4.0           # сторона глыбы-заготовки, м
 const SR_TAN := 0.97        # наклон, с которого появляются первые камни (44°): дальше и ходить нельзя
@@ -14,48 +16,102 @@ const SR_NEAR := 75.0       # м: дальше глыбы проще и без �
 static var _sr_meshes: Array = []   # [сетка, углы, сетка для дали]
 
 var _sr_root: Node3D
+var _sr_cells := {}         # клетка SR_GROUP → узел со всеми её глыбами
+var _sr_at := PackedVector4Array()   # крутые места мира: рельеф не меняется, считаем один раз
+var _sr_big := PackedVector4Array()  # лица больших глыб: точка и куда смотрит
 var _sr_sig := ""
 var _sr_busy := {}          # клетки, где уже что-то стоит
+var _sr_stale := false      # в пульте пересобрано только рядом с героем
+var _sr_ask := 0
+static var _sr_tones := {}  # картинка → её средний цвет
 
 func _sr_on() -> bool:
 	return sg_on and sg_def != null and sg_def.rock_blocks and not sg_def.rock_voxels
 
 func _sr_now() -> String:
-	return str([_sr_on(), sg_def.rock_blocks_size, sg_def.rock_blocks_amount, sg_def.rock_blocks_out, sg_def.rock_blocks_pic, sg_def.rock_blocks_grass]) if sg_def != null else ""
+	if sg_def == null:
+		return ""
+	return str([_sr_on(), sg_def.rock_blocks_size, sg_def.rock_blocks_amount, sg_def.rock_blocks_out, sg_def.rock_blocks_grass, _sr_looks()])
+
+# у каждого биома: цвет камня, цвет травы на нём, ширина и высота глыб
+func _sr_looks() -> Array:
+	return _surf_biomes().map(func(b: SurfaceBiomeDef) -> Array:
+		var l := b.cliff_look if b.cliff_look != null else sg_def.rock_look
+		return [_sr_stone(b), _sr_cap(b), l.block_wide if l != null else 1.0, l.block_tall if l != null else 1.0])
 
 # настройки поменялись на ходу
 func _sr_refresh() -> void:
-	if is_instance_valid(_sr_root) and _sr_now() != _sr_sig:
+	if not is_instance_valid(_sr_root) or scr == "lab" and _sr_ask > 0:
+		return
+	_sr_pic()
+	if _sr_stale or _sr_now() != _sr_sig:
 		_slope_rocks()
 
-func _slope_rocks() -> void:
-	if is_instance_valid(_sr_root):
-		for mi: Node in _sr_root.get_children():
-			_far_mmi.erase(mi)
-		_sr_root.queue_free()
-	_sr_root = Node3D.new()
-	_sr_root.name = "SlopeRocks"
-	world_root.add_child(_sr_root)
+func _sr_pic() -> void:
+	_sr_mat().set_shader_parameter("pic_on", sg_def.rock_blocks_pic)
+	_sg_both("rock_cos", _sr_cos())
+
+# где из склона торчат глыбы, между ними растёт трава; голый камень — только на отвесном
+func _sr_cos() -> float:
+	return cos(deg_to_rad(maxf(sg_def.rock_angle, sg_def.rock_blocks_bare) if sg_def.rock_blocks and not sg_def.rock_voxels else sg_def.rock_angle))
+
+# ползунок в пульте двигают: пересобрать рядом с героем, когда рука остановится. Остальной мир — когда пульт закроют
+func _sr_lab() -> void:
+	_sr_ask += 1
+	var mine := _sr_ask
+	await get_tree().create_timer(0.25, true, false, true).timeout
+	if mine != _sr_ask:
+		return
+	if is_instance_valid(_sr_root) and surface:
+		_sr_pic()
+		if _sr_now() != _sr_sig:
+			var c := Vector2i((Vector2(player.global_position.x, player.global_position.z) / SR_GROUP).floor())
+			var near := {}
+			for y in range(-1, 2):
+				for x in range(-1, 2):
+					near[c + Vector2i(x, y)] = true
+			_slope_rocks(near)
+	while scr == "lab" and mine == _sr_ask:
+		await get_tree().create_timer(0.3, true, false, true).timeout
+	if mine == _sr_ask:
+		_sr_ask = 0
+		_sr_refresh()
+
+## only — какие клетки собрать заново; пусто — весь мир
+func _slope_rocks(only := {}) -> void:
+	var same := is_instance_valid(_sr_root) and _sr_root.get_parent() == world_root      # иначе мир уже другой
+	if only.is_empty() or not same:
+		if not same:
+			_sr_at = PackedVector4Array()
+		if is_instance_valid(_sr_root):
+			_sr_drop(_sr_cells.keys())
+			_sr_root.queue_free()
+		only = {}
+		_sr_cells = {}
+		_sr_big = PackedVector4Array()
+		_sr_root = Node3D.new()
+		_sr_root.name = "SlopeRocks"
+		world_root.add_child(_sr_root)
+	else:
+		_sr_drop(only.keys())
+	_sr_stale = not only.is_empty()
 	_sr_sig = _sr_now()
 	_far_now = -1.0e9      # новым кучкам тоже нужна дальность
 	if not _sr_on() or surf_hm.is_empty():
 		return
 	var t0 := Time.get_ticks_msec()
 	_sr_things()
-	var spots := _sr_spots()
+	if _sr_at.is_empty():
+		_sr_at = _sr_spots()
+	var spots := _sr_at
 	var d := sg_def
+	var seed0 := hash("slope rocks") + int(surf_loc.get("seed", 1))
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash("slope rocks") + int(surf_loc.get("seed", 1))
 	var patch := FastNoiseLite.new()
-	patch.seed = rng.seed & 0xffff
+	patch.seed = seed0 & 0xffff
 	patch.frequency = 0.035
 	patch.fractal_octaves = 2
-	var body := StaticBody3D.new()
-	body.name = "Body"
-	body.set_meta("climb", true)
-	var look := _surf_biomes().map(func(b: SurfaceBiomeDef) -> Array:
-		var l := b.cliff_look if b.cliff_look != null else d.rock_look
-		return [_sr_stone(b), _sr_cap(b), l.block_wide if l != null else 1.0, l.block_tall if l != null else 1.0])
+	var look := _sr_looks()
 	var taken := {}      # квадрат 6 м → [середина, вдоль, ширина, глубина]
 	var groups := {}
 	var n := 0
@@ -66,54 +122,134 @@ func _slope_rocks() -> void:
 		for q in spots.size():
 			if q & 4095 == 0:
 				Loading.tick()
-			var s := spots[q]
 			if turn == 0 and q % 3 != 0:
 				continue
+			var s := spots[q]
 			var p := Vector2(s.x, s.y)
+			if not only.is_empty() and not only.has(Vector2i((p / SR_GROUP).floor())):
+				continue
 			var g := Vector2(s.z, s.w)
 			var tan := g.length()
 			# камень лежит грядами, между ними трава. Чем круче, тем он плотнее, на пологом краю редеет и мельчает
 			var thick := clampf((tan - SR_TAN) / 0.35, 0.0, 1.0)
 			var sheer := clampf((tan - 1.5) / 0.8, 0.0, 1.0)
-			var want := 0.06 + 0.30 * thick + 0.6 * sheer + patch.get_noise_2d(p.x, p.y) * 1.7 * (1.0 - sheer * 0.7) + (d.rock_blocks_amount - 1.0)
+			var want := 0.14 + 0.36 * thick + 0.6 * sheer + patch.get_noise_2d(p.x, p.y) * 1.7 * (1.0 - sheer * 0.7) + (d.rock_blocks_amount - 1.0)
 			var bi := surf_bmap[clampi(int(p.y / CELL), 0, MAP_H - 1) * MAP_W + clampi(int(p.x / CELL), 0, MAP_W - 1)]
 			if float(look[mini(bi, look.size() - 1)][2]) > 1.2:      # пласты: камень выходит полосами на одной высоте
-				want += 0.10 + patch.get_noise_2d(_surf_raw(p.x, p.y) * 5.0 + patch.get_noise_2d(p.y, p.x) * 12.0, 77.0) * 1.3
+				var lay := fposmod(_surf_raw(p.x, p.y) / SR_LAYER + patch.get_noise_2d(p.y * 0.5, p.x * 0.5) * 1.2, 1.0)
+				want = (1.0 if lay < 0.30 + 0.4 * sheer and patch.get_noise_2d(p.x * 0.6, p.y * 0.6) > -0.22 - sheer else 0.0) + (d.rock_blocks_amount - 1.0)
 			if want < [0.36, 0.22, 0.14][turn] or d.rock_blocks_amount <= 0.0:
 				continue
-			var w := rng.randf_range(w0, w1) * (0.75 + 0.25 * thick)
-			n += _sr_block(p, g, tan, w, turn, rng, look, taken, groups, body)
+			rng.seed = seed0 + int(s.x) * 73856093 + int(s.y) * 19349663 + turn      # у каждого места свой случай: правка рядом не трогает соседей
+			n += _sr_block(p, g, tan, rng.randf_range(w0, w1) * (0.75 + 0.25 * thick), turn, rng, look, taken, groups)
 	for k: Array in groups:
-		var xs: Array = groups[k]
-		var all := AABB(xs[0][0].origin, Vector3.ZERO)
-		for x: Array in xs:
-			all = all.expand((x[0] as Transform3D).origin)
-		for far: bool in [false, true]:
-			var mm := MultiMesh.new()
-			mm.transform_format = MultiMesh.TRANSFORM_3D
-			mm.use_colors = true
-			mm.use_custom_data = true
-			mm.mesh = _sr_mesh(k[1])[2 if far else 0]
-			mm.instance_count = xs.size()
-			for j in xs.size():
-				mm.set_instance_transform(j, xs[j][0])
-				mm.set_instance_color(j, xs[j][1])
-				mm.set_instance_custom_data(j, xs[j][2])
-			var mi := MultiMeshInstance3D.new()
-			mi.multimesh = mm
-			# дальность считается до середины кучки
-			var edge := SR_NEAR + all.size.length() * 0.5
-			if far:
-				mi.visibility_range_begin = edge
-				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				_far_mmi.append(mi)
-			else:
-				mi.visibility_range_end = edge
-			_sr_root.add_child(mi)
+		_sr_group(k, groups[k])
+	for c: Vector2i in _sr_cells:
+		var nd: Node3D = _sr_cells[c]
+		if nd.get_parent() == null:
+			_sr_root.add_child(nd)      # со всеми столкновениями сразу
 	_sr_mat().set_shader_parameter("pic_on", d.rock_blocks_pic)
-	_sr_root.add_child(body)
 	_sr_busy = {}
 	print("Камень в склонах: крутых мест %d, глыб %d, кучек %d, треугольников в глыбе %d и %d, %d мс" % [spots.size(), n, groups.size(), (_sr_mesh(0)[0] as ArrayMesh).surface_get_array_index_len(0) / 3, (_sr_mesh(0)[2] as ArrayMesh).surface_get_array_index_len(0) / 3, Time.get_ticks_msec() - t0])
+
+func _sr_drop(cells: Array) -> void:
+	for c: Vector2i in cells:
+		if _sr_cells.has(c):
+			for mi: Node in (_sr_cells[c] as Node3D).get_children():
+				_far_mmi.erase(mi)
+			(_sr_cells[c] as Node3D).queue_free()
+			_sr_cells.erase(c)
+	var left := PackedVector4Array()
+	for b in _sr_big:
+		if not cells.has(Vector2i((Vector2(b.x, b.y) / SR_GROUP).floor())):
+			left.append(b)
+	_sr_big = left
+
+func _sr_cell(c: Vector2i) -> Node3D:
+	if not _sr_cells.has(c):
+		var nd := Node3D.new()
+		var body := StaticBody3D.new()
+		body.name = "Body"
+		body.set_meta("climb", true)
+		nd.add_child(body)
+		_sr_cells[c] = nd
+	return _sr_cells[c]
+
+# кучка одинаковых глыб: вблизи с фасками и тенью, дальше — попроще
+func _sr_group(k: Array, xs: Array) -> void:
+	var all := AABB(xs[0][0].origin, Vector3.ZERO)
+	for x: Array in xs:
+		all = all.expand((x[0] as Transform3D).origin)
+	for far: bool in [false, true]:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.use_custom_data = true
+		mm.mesh = _sr_mesh(k[1])[2 if far else 0]
+		mm.instance_count = xs.size()
+		for j in xs.size():
+			mm.set_instance_transform(j, xs[j][0])
+			mm.set_instance_color(j, xs[j][1])
+			mm.set_instance_custom_data(j, xs[j][2])
+		var mi := MultiMeshInstance3D.new()
+		mi.multimesh = mm
+		# дальность считается до середины кучки
+		var edge := SR_NEAR + all.size.length() * 0.5
+		if far:
+			mi.visibility_range_begin = edge
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_far_mmi.append(mi)
+		else:
+			mi.visibility_range_end = edge
+		_sr_cell(k[0]).add_child(mi)
+
+# из пульта: встать лицом к ближайшему обрыву
+func _sr_trial() -> String:
+	if not surface:
+		return "Обрывы — снаружи, выйди из пещеры."
+	if _sr_big.is_empty():
+		return "В этом мире нет ни одного склона круче 44°, или глыбы выключены."
+	var me := Vector2(player.global_position.x, player.global_position.z)
+	var list := Array(_sr_big)
+	list.sort_custom(func(a: Vector4, b: Vector4) -> bool: return Vector2(a.x, a.y).distance_squared_to(me) < Vector2(b.x, b.y).distance_squared_to(me))
+	for b: Vector4 in list.slice(0, 400):
+		var o := Vector2(b.z, b.w)
+		for far: float in [14.0, 11.0, 17.0]:
+			var p := Vector2(b.x, b.y) + o * far
+			if bool(call("_find_free", _cell_of(Vector3(p.x, 0.0, p.y)))) and absf(_surf_raw(p.x, p.y) - _surf_raw(b.x, b.y)) < 5.0 and _surf_raw(p.x, p.y) > _wdef().water_level:
+				player.global_position = Vector3(p.x, _surf_raw(p.x, p.y) + 1.0, p.y)
+				player.velocity = Vector3.ZERO
+				player.rotation.y = atan2(o.x, o.y)
+				orb_yaw = player.rotation.y
+				_surf_near_now(_cell_of(player.global_position))
+				return "Обрыв перед тобой. Крути и смотри."
+	return "Перед ближайшими обрывами некуда встать."
+
+# правка камня в пульте (lab_rocks.gd): видно сразу, файл пока прежний
+func _lab_rock(path: String, nm: String, v: Variant) -> void:
+	if path.begins_with("res://config/rocks/"):
+		load(path).set(nm, v)
+		_sr_stones[path] = true
+		_sr_redo()
+	elif surface and sg_def != null:
+		if path == SG_CONFIG:
+			sg_def.set(nm, v)
+		_sr_lab()
+
+var _sr_stones := {}        # какие камни на траве перелепить
+var _sr_stones_ask := 0
+
+func _sr_redo() -> void:
+	_sr_stones_ask += 1
+	var mine := _sr_stones_ask
+	while true:       # страницу камня обычно закрывает превью: мир за ним подождёт, пока пульт не закроют
+		await get_tree().create_timer(0.4, true, false, true).timeout
+		if mine != _sr_stones_ask:
+			return
+		if scr != "lab":
+			break
+	_rl_swap_rocks(_sr_stones.keys())
+	_sr_stones = {}
 
 # крутые места: x, y — точка, z, w — куда и как сильно поднимается земля
 func _sr_spots() -> PackedVector4Array:
@@ -176,7 +312,7 @@ func _sr_free(p: Vector2) -> bool:
 	return not _sr_busy.has(Vector2i((p / CELL).floor()))
 
 # одна глыба: лицо выступает из склона, верх уходит в землю за ней — получается уступ
-func _sr_block(p: Vector2, g: Vector2, tan: float, w: float, turn: int, rng: RandomNumberGenerator, look: Array, taken: Dictionary, groups: Dictionary, body: StaticBody3D) -> int:
+func _sr_block(p: Vector2, g: Vector2, tan: float, w: float, turn: int, rng: RandomNumberGenerator, look: Array, taken: Dictionary, groups: Dictionary) -> int:
 	var out := -g / tan
 	var side := out.orthogonal()
 	var bi := mini(surf_bmap[clampi(int(p.y / CELL), 0, MAP_H - 1) * MAP_W + clampi(int(p.x / CELL), 0, MAP_W - 1)], look.size() - 1)
@@ -219,20 +355,23 @@ func _sr_block(p: Vector2, g: Vector2, tan: float, w: float, turn: int, rng: Ran
 		taken[key] = []
 	(taken[key] as Array).append([p, side, w, run])
 	var kind := rng.randi() % SR_KINDS
-	if float(look[bi][2]) > 1.2:
-		kind = kind / 2 * 2 + 1      # пласт — глыба с ровным лицом
+	if float(look[bi][2]) > 1.2 or turn == 2 or rng.randf() < 0.35:      # у мелочи угол вперёд торчал бы зубом
+		kind = SR_KINDS + kind % SR_FLAT
 	var s := Vector3(w, tall, deep) / SR_S
 	var lean := rng.randf_range(-0.10, 0.10)
-	var b := (Basis(Vector3.UP, atan2(out.x, out.y) + rng.randf_range(-0.28, 0.28)) * Basis(Vector3.BACK, lean)).scaled_local(s)
+	var b := (Basis(Vector3.UP, atan2(out.x, out.y) + rng.randf_range(-0.28, 0.28) * (0.4 if kind >= SR_KINDS else 1.0)) * Basis(Vector3.BACK, lean)).scaled_local(s)
 	var mid := front - out * deep * 0.5
 	var xf := Transform3D(b, Vector3(mid.x, top - tall, mid.y))
 	var stone: Color = look[bi][0]
 	var tone := rng.randf_range(0.90, 1.08)
 	var moss := sg_def.rock_blocks_grass * rng.randf_range(0.75, 1.15)
-	var gi := [Vector2i((mid / SR_GROUP).floor()), kind]
+	var cell := Vector2i((p / SR_GROUP).floor())
+	var gi := [cell, kind]
 	if not groups.has(gi):
 		groups[gi] = []
 	(groups[gi] as Array).append([xf, Color(stone.r * tone, stone.g * tone, stone.b * tone, clampf(moss, 0.0, 1.0)), look[bi][1]])
+	if turn == 0:
+		_sr_big.append(Vector4(front.x, front.y, out.x, out.y))
 	if turn == 2 and w < 1.5:
 		return 1      # мелочь под ногами не мешает
 	var pts: PackedVector3Array = (_sr_mesh(kind)[1] as PackedVector3Array).duplicate()
@@ -243,7 +382,7 @@ func _sr_block(p: Vector2, g: Vector2, tan: float, w: float, turn: int, rng: Ran
 	var cs := CollisionShape3D.new()
 	cs.shape = sh
 	cs.transform = Transform3D(b.orthonormalized(), xf.origin)
-	body.add_child(cs)
+	_sr_cell(cell).get_node("Body").add_child(cs)
 	return 1
 
 # цвет камня — средний цвет породы биома, чуть светлее: тени и грани у глыб свои
@@ -251,16 +390,23 @@ func _sr_stone(b: SurfaceBiomeDef) -> Color:
 	var look := b.cliff_look if b.cliff_look != null else sg_def.rock_look
 	var c := b.cliff_color
 	if look != null and look.rock_tex != null:
-		var im := _sg_pics.image(look.rock_tex)
-		if im != null:
-			im = im.duplicate() as Image
-			im.convert(Image.FORMAT_RGB8)
-			im.resize(1, 1, Image.INTERPOLATE_TRILINEAR)
-			c = c.lerp(im.get_pixel(0, 0), look.rock_own_color) * look.rock_tint
-	return c.lightened(0.10)
+		var key := look.rock_tex.resource_path
+		if not _sr_tones.has(key):
+			var im := _sg_pics.image(look.rock_tex)
+			if im != null:
+				im = im.duplicate() as Image
+				im.convert(Image.FORMAT_RGB8)
+				im.resize(1, 1, Image.INTERPOLATE_TRILINEAR)
+				_sr_tones[key] = im.get_pixel(0, 0)
+		if _sr_tones.has(key):
+			c = c.lerp(_sr_tones[key], look.rock_own_color) * look.rock_tint
+	return c.lerp(b.grass_color, 0.3 * _sg_sandy(b)).lightened(0.10)      # в песках камень припорошен
 
 func _sr_cap(b: SurfaceBiomeDef) -> Color:
-	return b.grass_color.darkened(0.04)
+	var c := b.grass_color
+	if _sg_blades(b) > 0.05:      # цвет самих травинок, а не земли под ними
+		c = c.lerp(_sg_over(_sg_over(c, sg_def.blade_color), b.blade_color), 0.6)
+	return c
 
 static func _sr_mat() -> ShaderMaterial:
 	if not AnimeRock._mats.has("slope"):
@@ -287,20 +433,23 @@ static func sr_make(kind: int) -> Array:
 		var q := d.normalized()
 		pl.append(Plane(q, q.dot(mid) + dist))
 	# лицо — две большие грани углом, у каждой глыбы ребро на своём месте; кверху чуть завалено назад
+	var flat := kind >= SR_KINDS
 	var bend := rng.randf_range(-0.30, 0.30)
-	var fold := 0.5 if kind % 2 == 0 else 0.16      # у нечётных лицо почти ровное
+	var fold := 0.06 if flat else 0.5 if kind % 2 == 0 else 0.16      # у нечётных лицо почти ровное
 	face.call(Vector3(-fold + bend * fold * 2.0, rng.randf_range(0.02, 0.22), 1.0), h * 0.93)
 	face.call(Vector3(fold + bend * fold * 2.0, rng.randf_range(0.02, 0.22), 1.0), h * rng.randf_range(0.82, 0.93))
-	face.call(Vector3(-1.0, rng.randf_range(0.0, 0.25), rng.randf_range(0.10, 0.45)), h * 0.95)
-	face.call(Vector3(1.0, rng.randf_range(0.0, 0.25), rng.randf_range(0.10, 0.45)), h * 0.95)
+	for sd: float in [-1.0, 1.0]:
+		face.call(Vector3(sd, rng.randf_range(0.0, 0.25), rng.randf_range(0.10, 0.45) * (0.3 if flat else 1.0)), h * 0.95)
 	face.call(Vector3(0, 0, -1), h)
 	# верх — почти ровный уступ, край сколот
 	face.call(Vector3(rng.randf_range(-0.22, 0.22), 1.0, rng.randf_range(0.05, 0.25)), h * 0.97)
 	face.call(Vector3(rng.randf_range(-0.5, 0.5), 1.0, rng.randf_range(0.9, 1.5)), h * rng.randf_range(0.98, 1.12))
-	for j in 7:      # сколы
+	for j in 3 if flat else 7:      # сколы
 		var sd := -1.0 if j % 2 == 0 else 1.0
 		var d := Vector3(sd * rng.randf_range(0.3, 1.2), rng.randf_range(-0.35, 0.75), 1.0).normalized()
 		var at := Vector3(sd * h * rng.randf_range(0.35, 0.85), h + h * rng.randf_range(-0.55, 0.75), h * rng.randf_range(0.42, 0.80))
+		if flat:
+			at = Vector3(sd * h * 0.8, h * 1.5, h * rng.randf_range(0.75, 0.88))
 		pl.append(Plane(d, d.dot(at)))
 	pl.append(Plane(Vector3.DOWN, 0.0))
 	var faces := AnimeRock._faces(pl)

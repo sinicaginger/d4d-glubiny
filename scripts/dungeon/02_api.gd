@@ -563,8 +563,14 @@ func _sg_switch() -> void:
 func _sw_look() -> void:
 	return  # → 07j_skyway.gd
 
-func _slope_rocks() -> void:
+func _slope_rocks(_only := {}) -> void:
 	pass       # → 07g2_slope_rocks.gd
+
+func _sr_cos() -> float:
+	return 0.0
+
+func _rl_swap_rocks(_paths: Array) -> void:
+	pass
 
 func _sr_refresh() -> void:
 	pass

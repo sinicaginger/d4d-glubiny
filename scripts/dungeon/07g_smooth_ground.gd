@@ -281,7 +281,7 @@ func _sg_params() -> void:
 	_sg_cl = PackedInt32Array()   # биомы могли лечь иначе
 	_sg_textures()
 	_sg_both("sand_y", wd.water_level + wd.beach_height)
-	_sg_both("rock_cos", cos(deg_to_rad(maxf(d.rock_angle, d.rock_blocks_bare) if d.rock_blocks and not d.rock_voxels else d.rock_angle)))   # где из склона торчат глыбы, между ними трава
+	_sg_both("rock_cos", _sr_cos())
 	var far := _sg_far()
 	m.set_shader_parameter("ground_dark", d.ground_dark if far > 0.0 else 0.0)
 	m.set_shader_parameter("blade_far", maxf(far, 1.0) * 0.8)
