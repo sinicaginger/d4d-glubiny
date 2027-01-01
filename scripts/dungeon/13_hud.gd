@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12z9l_chapel.gd"
+extends "res://scripts/dungeon/12z9n_friend_jobs.gd"
 # ГЛУБИНЫ · подземелье · интерфейс: полоски, карта, компас, меню паузы и конца
 # Цепочка файлов: 01_data → 02_api → … → 13_hud → dungeon.gd (каждый расширяет предыдущий).
 
@@ -105,7 +105,7 @@ func _update_hud_ui() -> void:
 	if String(w.get("type", "")) == "bow" and not w.has("noammo"):
 		wt = ("%s · " % wt if wt != "" else "") + "стрел: %d  ·  бомб: %d" % [_arrow_count(), _bomb_count()]
 	hud_ui.set_weapon(wt, RARITY_COLORS[int(w.get("rarity", 0))] if CFG.show_hotbar else Color(0.85, 0.8, 0.7), blocking)
-	hud_ui.set_interact(_interact_text(cur_interact) if not cur_interact.is_empty() and scr == "play" else "")
+	hud_ui.set_interact("" if scr != "play" else _interact_text(cur_interact) if not cur_interact.is_empty() else _fw_text())
 	hud_ui.set_banner(banner_text, banner_t if scr == "play" else 0.0)   # под меню и инвентарём надпись не просвечивает
 	var fb := focus_t > 0.0 and not focus_enemy.is_empty() and float(focus_enemy["hp"]) > 0.0
 	if fb:

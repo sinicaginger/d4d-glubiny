@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="FriendJobDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/friend_job_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Огород"
+kind = 0
+icon = "leika"
+about = "Поливает грядки, собирает урожай и сажает снова. Без грядок приносит семена"
+minutes = 4.0
+gives = Vector2i(1, 2)
+finds = Dictionary[String, int]({})
+quick = Array[int]([2, 3])

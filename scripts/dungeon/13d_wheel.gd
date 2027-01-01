@@ -215,7 +215,9 @@ func _wheel_camp() -> Array[Dictionary]:
 
 func _wheel_friends() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	if world_on and surface and _crd().enabled and not driving and not riding and not swimming \
+	if _fj_at_home() and not driving and not riding:
+		out.append(_wheel_do("friends", 1, "Дела друзей", "Огород, стройка, сбор или просто рядом", _wheel_pic("treat"), _fj_open))
+	elif world_on and surface and _crd().enabled and not driving and not riding and not swimming \
 			and (_cr_food(null) != "" or cr_wild.any(func(c: Dictionary) -> bool: return _cr_food(c["def"]) != "")):
 		out.append(_wheel_do("friends", 1, "Бросить угощение", "Дикое существо придёт на запах", _wheel_pic("treat"), _cr_lure))
 	if (world_on and _crd().enabled) or _pd().bestiary:

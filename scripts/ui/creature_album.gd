@@ -12,10 +12,10 @@ const COLS := 4
 const ROWS := 2
 
 var g: Node
-var tab := 0       # 0 — существа, 1 — враги
+var tab := 0       # 0 — существа, 1 — враги, 2 — дела друзей (friend_jobs_cards.gd)
 var page := ""     # открыта страница умений этого друга
 var at := -1       # открыта страница зверя с этим номером в списке, -1 — карточки
-var _pages := [0, 0]     # на какой странице карточек остановились
+var _pages := [0, 0, 0]     # на какой странице карточек остановились
 var _list: Array = []    # CreatureDef или страницы врагов (_beast_pages)
 var _spin: Node3D = null # кто крутится на своей странице
 var _card_w := 250.0
@@ -32,7 +32,7 @@ func open() -> void:
 
 func _state() -> int:
 	return [tab, page, at, _pages, _area(), UiLook.def().cards_pad, UiLook.def().cards_gap, UiLook.def().cards_tabs, get_viewport().get_screen_transform().get_scale(), g.cr_book, g.cr_team, g.beast_met, g.beast_kills, g.menu_fresh.get("album", {}),
-		g.surface, Game.sv.get("lang"), g.get("_lab_times"), g.cr_book.keys().map(func(id: String) -> Dictionary: return g._gr_view(id))].hash()
+		g.surface, FriendJobsCards.state(g), Game.sv.get("lang"), g.get("_lab_times"), g.cr_book.keys().map(func(id: String) -> Dictionary: return g._gr_view(id))].hash()
 
 func fill() -> void:
 	for ch: Node in get_children():
@@ -50,11 +50,12 @@ func fill() -> void:
 	page = ""
 	var all: Array = g._cr_all() if g._crd().enabled else []
 	var foes: Array = g._beast_pages() if g._pd().bestiary else []
-	if all.is_empty():
-		tab = 1
-	elif foes.is_empty():
-		tab = 0
-	_list = all if tab == 0 else foes
+	if tab != 2:
+		tab = 1 if all.is_empty() else 0 if foes.is_empty() else tab
+	var work: Array = FriendJobsCards.ids(g)
+	if tab == 2 and work.is_empty():
+		tab = 0 if not all.is_empty() else 1
+	_list = [all, foes, work][tab]
 	at = clampi(at, -1, _list.size() - 1)
 	_sig = _state()
 	var area := _area()
@@ -71,7 +72,7 @@ func fill() -> void:
 		vb.custom_minimum_size = inner
 		_one(vb, inner)
 	else:
-		var head := _head(all, foes)
+		var head := _head(all, foes, work)
 		vb.add_child(head)
 		var deck := CardDeck.new()
 		vb.add_child(deck)
@@ -130,7 +131,7 @@ func _go(step: int) -> void:
 
 # ───── ВЕРХ: разделы и круг стихий ─────
 
-func _head(all: Array, foes: Array) -> Control:
+func _head(all: Array, foes: Array, work: Array) -> Control:
 	var got := all.filter(func(d: CreatureDef) -> bool: return g._cr_friend(d.id)).size()
 	var won := foes.filter(func(f: Dictionary) -> bool: return int(f["kills"]) > 0).size()
 	var ids := []
@@ -139,6 +140,9 @@ func _head(all: Array, foes: Array) -> Control:
 		if not (all if i == 0 else foes).is_empty():
 			ids.append(i)
 			names.append(["Существа", "%d / %d" % [got, all.size()]] if i == 0 else ["Враги", "%d / %d" % [won, foes.size()]])
+	if not work.is_empty():
+		ids.append(2)
+		names.append(["Дела", str(g._fj_ids().size()) if not g._fj_ids().is_empty() else ""])
 	var row := HBoxContainer.new()
 	var left := Control.new()
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -215,6 +219,8 @@ func _figure(w: Dictionary) -> Array:
 	return [fig, fh, fh * 0.5]
 
 func _small(i: int) -> Control:
+	if tab == 2:
+		return FriendJobsCards.card(self, String(_list[i]))
 	var w := _who(i)
 	var on: bool = w["known"] and g._elm().enabled and int(w["element"]) > 0
 	var tint: Color = g._elm().color(int(w["element"])) if on else Color.WHITE

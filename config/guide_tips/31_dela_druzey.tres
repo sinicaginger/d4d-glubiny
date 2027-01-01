@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="GuideTipDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/guide_tip_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+moment = 21
+times = 2
+gap = 20.0
+text = "Дома для друзей нашлось бы занятие: огород, стройка или сбор"
+topic = "Друзья"
+title = "Дела друзей"
+note = "Друг может остаться дома и заняться делом: ухаживать за грядками, строить намеченное во дворе или приносить находки. Дело идёт и пока герой далеко. Всё собранное лежит в корзине у дома. Занятия раздают в бестиарии, в разделе «Дела», дома он есть и в колесе на {wheel}. Золотая точка на значке значит, что такое дело спорится."
+pics = PackedStringArray("leika", "topor", "herb")

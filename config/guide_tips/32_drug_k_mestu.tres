@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="GuideTipDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/guide_tip_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+moment = 22
+times = 3
+gap = 5.0
+text = "{name} знает, как здесь быть. Короткое {wheel}, и друг поможет"
+topic = "Друзья"
+title = "Друг к месту"
+note = "У скалы, у воды, у оврага или в толпе врагов отзывается друг, чьё умение сюда подходит: его портрет выделен, а внизу видно, что он сделает. Короткое {wheel} зовёт его. Друг, выбранный в колесе, остаётся выбранным: он вернётся, как только место кончится."
+pics = PackedStringArray("do_album")

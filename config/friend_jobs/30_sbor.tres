@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="FriendJobDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/friend_job_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Сбор"
+icon = "herb"
+about = "Бродит вокруг и приносит ягоды, травы, цветы, руду, а изредка что-нибудь редкое"
+gives = Vector2i(1, 2)
+finds = Dictionary[String, int]({
+"bilberry": 6,
+"copper": 2,
+"daisy": 3,
+"herb": 5,
+"mint": 3,
+"mushroom": 4,
+"ore": 1,
+"treat": 2
+})
+quick = Array[int]([4, 1])

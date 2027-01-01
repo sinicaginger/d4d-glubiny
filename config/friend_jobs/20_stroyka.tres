@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="FriendJobDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/friend_job_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Стройка"
+kind = 1
+icon = "topor"
+about = "Строит намеченное во дворе. Когда строить нечего, носит дерево и уголь"
+finds = Dictionary[String, int]({
+"coal": 1,
+"wood": 6
+})
+quick = Array[int]([1, 3])
