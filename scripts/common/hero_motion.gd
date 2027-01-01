@@ -300,8 +300,7 @@ func _loco(q: Array[Quaternion]) -> Vector3:
 		return ry * rh
 	if _state != "run":
 		var ih := lib.sample("idle", _t, q)
-		_closed(q)
-		return ih
+		return _closed(q, ih)
 	# шаг, бег, быстрый бег — в одной фазе; скорость шага такая, чтобы ступня не ехала
 	var g := ["walk", "jog", "sprint"]
 	var sp := []
@@ -338,11 +337,15 @@ func _loco(q: Array[Quaternion]) -> Vector3:
 
 # ───── закрытая стойка тёмной расы ─────
 
-# куда смотрят плечо (u) и предплечье (f) от груди, кручение кисти (t), °; L — левая рука, она сверху
-const CROSS := {"uL": Vector3(0.12, -0.90, 0.40), "fL": Vector3(-0.93, 0.20, 0.34), "tL": -85.0, "uR": Vector3(-0.14, -0.93, 0.32), "fR": Vector3(0.95, 0.06, 0.16), "tR": 85.0}
-const HOLD := {"uL": Vector3(0.14, -0.98, 0.04), "fL": Vector3(0.02, -0.99, 0.12), "tL": 0.0, "uR": Vector3(-0.08, -0.88, 0.46), "fR": Vector3(0.93, 0.10, 0.20), "tR": 85.0}      # держит другую руку
+# сами стойки — StandPose
 var closed := 0.0            # насколько стоит закрыто
-var _held_form := false      # какая из двух поз
+var stand := ""              # какая стойка
+var _stand_go := false       # встаёт в неё (а не выходит)
+var _breath := 0.0
+var _toe_k := 0.0              # насколько носки и колени — по стойке
+var _toe := [0.0, 0.0]
+var _ank := [Vector3.ZERO, Vector3.ZERO]          # где щиколотки были в прошлом кадре
+var _ank_off := [Vector3.ZERO, Vector3.ZERO]
 
 func dark() -> bool:
 	var d: HeroLookDef = rig.get_meta("look") if rig.has_meta("look") else null
@@ -361,30 +364,94 @@ func _idle_hands() -> bool:
 					return false
 	return true
 
-func _closed(q: Array[Quaternion]) -> void:
+func _closed(q: Array[Quaternion], hip: Vector3) -> Vector3:
 	if not conf().dark_stance or not dark():
+		if closed > 0.0:
+			_half = 0.14
+			_jump = true
 		closed = 0.0
-		return
+		return hip
 	var go := _idle_hands()
-	if go and closed <= 0.0:
-		_held_form = (rig.get_meta("look") as HeroLookDef).mk_sex == 0 and randf() < 0.4
-	closed = move_toward(closed, 1.0 if go else 0.0, _dt / (0.7 if go else 0.25))
+	var c := conf()
+	if go and closed <= 0.0 or c.dark_pose > 0 or not stand in ["cross", "waist"]:
+		var nw: String = StandPose.NAMES[c.dark_pose - 1] if c.dark_pose > 0 else ("waist" if stand == "cross" and closed <= 0.0 else "cross")
+		if nw != stand and closed > 0.0:      # выбрали другую, пока стоит: переходит плавно
+			_half = 0.14
+			_jump = true
+		stand = nw
+	_stand_go = go
+	closed = move_toward(closed, 1.0 if go else 0.0, _dt / (0.9 if go else 0.25))
+	_breath = fposmod(_breath + _dt / 4.2, 1.0)
+	var w0 := smoothstep(0.0, 1.0, closed)
 	# голова опущена всегда, когда стоит: смотрит исподлобья
-	q[4] = q[4] * Quaternion(Vector3.RIGHT, deg_to_rad(4.0))
-	q[5] = q[5] * Quaternion(Vector3.RIGHT, deg_to_rad(6.0))
+	q[4] = q[4] * Quaternion(Vector3.RIGHT, deg_to_rad(4.0 * (1.0 - w0)))
+	q[5] = q[5] * Quaternion(Vector3.RIGHT, deg_to_rad(6.0 * (1.0 - w0)))
 	if closed <= 0.0:
-		return
-	var p := HOLD if _held_form else CROSS
+		return hip
+	var p: Dictionary = StandPose.ALL[stand]
+	var br := sin(_breath * TAU)
+	# таз, корпус, голова; поясница возвращает плечи почти в ровную линию
+	var h: Array = p["hip"]
+	var ch: Array = p["chest"]
+	var hd: Array = p["head"]
+	var lean: float = c.dark_lean
+	var t := {0: StandPose.e([0, h[2], float(h[1]) * lean]), 1: StandPose.e([0, -float(h[2]) * 0.4, -float(h[1]) * lean]), 2: StandPose.e([float(ch[0]) + br * 1.1, ch[1], float(ch[2]) * lean], 0.5),
+		3: StandPose.e([float(ch[0]) + br * 1.1, float(ch[1]) + c.dark_turn, float(ch[2]) * lean], 0.5), 4: StandPose.e([float(hd[0]) + c.dark_head, hd[1], hd[2]], 0.4), 5: StandPose.e([float(hd[0]) + c.dark_head, hd[1], hd[2]], 0.6),
+		6: StandPose.e([0, 0, br * 0.9]), 10: StandPose.e([0, 0, -br * 0.9])}
+	for i: int in t:
+		q[i] = q[i].slerp(t[i], w0)
 	var g := q[0] * q[1] * q[2] * q[3]
 	for s in 2:
 		var o := 7 + s * 4
+		var side := 1.0 - 2.0 * s
 		var w := smoothstep(0.12 * s, 0.88 + 0.12 * s, closed)
+		var a: Dictionary = p[["L", "R"][s]]
+		var ud := (StandPose.v(a["u"]) + Vector3(side * c.dark_elbow, 0, c.dark_arm_z)).normalized()
+		var fd := (StandPose.v(a.get("f", [0, -1, 0])) + Vector3(0, c.dark_arm_y, 0)).normalized()
+		if a.has("w"):      # кисть — в точку: локоть находится сам, u — куда он смотрит
+			var sh := rig.skel.get_bone_rest(_ids[o]).origin
+			var l1 := rig.skel.get_bone_rest(_ids[o + 1]).origin.length()
+			var l2 := rig.skel.get_bone_rest(_ids[o + 2]).origin.length()
+			var wr: Array = a["w"]
+			var v := Vector3(float(wr[0]) * absf(sh.x) - sh.x, float(wr[1]) * l1, float(wr[2]) * l1) + Vector3(0, c.dark_arm_y, c.dark_arm_z) * l1
+			var d1 := clampf(v.length(), absf(l1 - l2) + 0.02, (l1 + l2) * 0.995)
+			var n := v.normalized()
+			var ca := clampf((l1 * l1 + d1 * d1 - l2 * l2) / (2.0 * l1 * d1), -1.0, 1.0)
+			var el := n * l1 * ca + (ud - n * ud.dot(n)).normalized() * l1 * sqrt(1.0 - ca * ca)
+			ud = el.normalized()
+			fd = (n * d1 - el).normalized()
+		var hq := StandPose.hand((StandPose.v(a["h"]) + Vector3(0, c.dark_arm_y, 0)).normalized(), StandPose.v(a["p"]), side)
+		var up := g * Quaternion(Vector3.DOWN, ud)
+		var arc := Quaternion(Vector3.DOWN, fd)
+		var fo := g * arc.slerp(Quaternion(hq * Vector3.DOWN, fd) * hq, 0.7)
+		var d := [_down[o].get_rotation_quaternion().inverse(), _down[o + 1].get_rotation_quaternion().inverse(), _down[o + 2].get_rotation_quaternion().inverse()]
+		q[o] = q[o].slerp((g * q[o - 1]).inverse() * up * d[0], w)
+		q[o + 1] = q[o + 1].slerp((up * d[0]).inverse() * fo * d[1], w)
+		q[o + 2] = q[o + 2].slerp((fo * d[1]).inverse() * g * hq * d[2], w)
+	# вес на ноге: она почти прямая, таз над ней
+	var sk := rig.skel
+	var H := sk.get_bone_rest(_ids[0]).origin.y
+	var to := Vector3(float(h[0]) * lean, 0, 0)
+	var low := 0.0
+	for s in 2:
 		var n: String = ["L", "R"][s]
-		var up := g * Quaternion(Vector3.DOWN, (p["u" + n] as Vector3).normalized()) * _down[o].get_rotation_quaternion().inverse()
-		var fo := g * Quaternion(Vector3.DOWN, (p["f" + n] as Vector3).normalized()) * Quaternion(Vector3.UP, deg_to_rad(p["t" + n])) * _down[o + 1].get_rotation_quaternion().inverse()
-		q[o] = q[o].slerp((g * q[o - 1]).inverse() * up, w)
-		q[o + 1] = q[o + 1].slerp(up.inverse() * fo, w)
-		q[o + 2] = q[o + 2].slerp(Quaternion.IDENTITY, w)
+		if p["on"] != "" and p["on"] != n:
+			continue
+		var o := 14 + s * 4
+		var th := t[0] as Quaternion * sk.get_bone_rest(_ids[o]).origin
+		var l := (sk.get_bone_rest(_ids[o + 1]).origin.length() + sk.get_bone_rest(_ids[o + 2]).origin.length()) * 0.994
+		var ft := _stand_foot(s)
+		var dx := Vector2(ft.x - to.x * H - th.x, ft.z - th.z).length()
+		low = minf(low, (sk.get_bone_global_rest(_ids[o + 2]).origin.y + sqrt(maxf(0.0, l * l - dx * dx)) - H - th.y) / H)
+	to.y = low
+	return hip.lerp(to, w0)
+
+# где стоит ступня в закрытой стойке, в осях модели
+func _stand_foot(s: int) -> Vector3:
+	var c := conf()
+	var a: Array = ((StandPose.ALL[stand] as Dictionary)["feet"] as Dictionary)[["L", "R"][s]]
+	var H := rig.skel.get_bone_rest(_ids[0]).origin.y
+	return Vector3(float(a[0]) * c.dark_wide, 0, float(a[1]) * c.dark_step) * H
 
 var _reach := 1.0
 var _yaw := 0.0
@@ -502,14 +569,31 @@ func _write() -> void:
 		var ax := (an - th).normalized()
 		var b := (kn - th) - ax * (kn - th).dot(ax)
 		pole[s] = b.normalized() if b.length() > 0.015 else glob[o] * Vector3.BACK
-	if _state != "idle" or not _sw.is_empty():
+	var left := closed > 0.0 and (_state != "idle" or not _sw.is_empty())      # сорвался с места из стойки
+	if left:
 		closed = 0.0
-	if closed > 0.0:      # ноги ближе
+	_toe_k = move_toward(_toe_k, 1.0 if _stand_go and closed > 0.0 else 0.0, _dt / 0.3)
+	if _toe_k > 0.0 and stand != "":      # закрытая стойка: свои места ступней, колено смотрит за носком
+		var w := smoothstep(0.0, 1.0, _toe_k)
 		for s in 2:
-			tg[s] = (tg[s] as Vector3) * Vector3(lerpf(1.0, 0.62, closed), 1, 1)
+			var o := 14 + s * 4
+			var a: Array = ((StandPose.ALL[stand] as Dictionary)["feet"] as Dictionary)[["L", "R"][s]]
+			_toe[s] = lerpf(_toe[s], float(a[2]) * c.dark_toes, 1.0 - exp(-_dt * 10.0))
+			var yaw := Quaternion(Vector3.UP, deg_to_rad(_toe[s]) * (1.0 - 2.0 * s))
+			if _stand_go and closed > 0.0:
+				tg[s] = _stand_foot(s) + Vector3(0, sk.get_bone_global_rest(_ids[o + 2]).origin.y, 0)
+			pole[s] = (pole[s] as Vector3).slerp(yaw * Vector3.BACK, w)
+			for i in [o + 2, o + 3]:
+				glob[i] = Basis(glob[i].get_rotation_quaternion().slerp(yaw, w))
 	if VrmHero.on(sk):
-		(sk.get_node("VrmHero") as VrmHero).relax(0.5 * closed)
+		(sk.get_node("VrmHero") as VrmHero).relax(float((StandPose.ALL[stand] as Dictionary)["curl"]) * closed if closed > 0.0 else 0.0)
 	var drop := _plant(tg, sc)
+	for s in 2:      # ступни не прыгают в новую позу, а догоняют её
+		if left:
+			_ank_off[s] = (_ank[s] as Vector3) - (tg[s] as Vector3)
+		_ank_off[s] = (_ank_off[s] as Vector3) * exp(-_dt * 20.0)
+		tg[s] = (tg[s] as Vector3) + (_ank_off[s] as Vector3)
+		_ank[s] = tg[s]
 	_low = lerpf(_low, drop, 1.0 - exp(-_dt * 14.0))
 	hip.y -= _low
 	for s in 2:
