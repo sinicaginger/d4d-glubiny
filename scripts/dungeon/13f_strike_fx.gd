@@ -232,37 +232,44 @@ func _parry_ring() -> void:
 
 # ───── ВРАГ ПОБЕЖДЁН ─────
 
-func _sfx_puff() -> bool:
+func _death_soft() -> bool:
 	return CFG.death_puff and _sfxd().puff < 2 and _sfx_on()
 
 func _death_bits(pos: Vector3, e: Dictionary) -> void:
-	if bool(e.get("fell", false)) or not _sfx_puff():
+	if bool(e.get("fell", false)) or not _death_soft():
 		super(pos, e)
 
-# белеет, вытягивается вверх и расходится светом. Миг тот же, что у круглого облачка: по PUFF_AT из него вылетает добыча
+# белеет и растворяется в своём размере, не сжимаясь, а вокруг расходится свет. Миг тот же, что у круглого облачка: по PUFF_AT из него вылетает добыча
 func _death_pop(e: Dictionary) -> void:
-	if not _sfx_puff():
+	if not _death_soft():
 		super(e)
 		return
 	var d := _sfxd()
 	var en: Node3D = e["node"]
-	var body: Node3D = e["m3d_h"] if is_instance_valid(e.get("m3d_h")) else e["spr"]
-	var full := body.scale
 	var h := float(e["h"]) * en.scale.y
 	var up := float(e.get("y", 0.0)) + h * 0.5
 	var col := d.tint.lerp(e["base_color"], d.puff_tint)
 	var white := ShaderMaterial.new()
 	white.shader = load(StrikeFx.WHITE)
 	white.set_shader_parameter("tint", col)
-	for mi: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
+	var parts := en.find_children("*", "MeshInstance3D", true, false)
+	for mi: MeshInstance3D in parts:
 		mi.material_overlay = white
+	var paint := func(k: float) -> void: white.set_shader_parameter("k", k)
 	var tw := en.create_tween()
-	tw.set_parallel(true)
-	tw.tween_method(func(k: float) -> void: white.set_shader_parameter("k", k), 0.0, 1.0, PUFF_AT * 0.6)
-	tw.tween_property(body, "scale", full * Vector3(0.72, 1.14, 0.72), PUFF_AT).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
-	tw.chain().tween_callback(func() -> void:
-		en.hide()
+	tw.tween_method(paint, 0.0, 1.0, PUFF_AT)
+	tw.tween_callback(func() -> void:
+		for mi: Variant in parts:   # дальше от него остаётся один свет
+			if is_instance_valid(mi):
+				mi.material_overlay = null
+				mi.material_override = white
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				if mi.name == "Ink":
+					mi.hide()
+		(e["spr"] as Node3D).hide()
 		_sfx_gone(en.global_position + Vector3(0, up, 0), h, col))
+	tw.tween_method(paint, 1.0, 0.0, 0.3).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_SINE)
+	tw.tween_callback(en.hide)
 
 func _sfx_gone(at: Vector3, h: float, col: Color) -> void:
 	if not _sfx_on() or at.distance_squared_to(player.global_position) > 80.0 * 80.0:

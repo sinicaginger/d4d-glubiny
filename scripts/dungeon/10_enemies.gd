@@ -1004,6 +1004,10 @@ func _kill_enemy(i: int) -> void:
 func _death_bits(pos: Vector3, e: Dictionary) -> void:
 	_burst(pos + Vector3(0, 0.6, 0), e["base_color"], 16, 5.0)
 
+# побеждённый тает светом в своём размере (13f_strike_fx.gd), а не сжимается
+func _death_soft() -> bool:
+	return false
+
 # побеждённый на миг раздувается, съёживается и лопается облачком; сам узел живёт, сколько и жил, только не виден
 const PUFF_AT := 0.2
 var _puff_mesh: SphereMesh
