@@ -158,9 +158,12 @@ void fragment() {
 void light() {
 	vec3 sunny = LIGHT_COLOR * cast_left(ATTENUATION, LIGHT, VIEW_MATRIX, LIGHT_IS_DIRECTIONAL);
 	vec3 f = normalize((VIEW_MATRIX * vec4(ahead, 0.0)).xyz);
+	// лицо светится целиком, как будто всё смотрит вперёд, — но только спереди. Уши, скулы и челюсть сбоку и со спины освещены сами по себе,
+	// как шея рядом: иначе у отвернувшегося героя они все разом уходят в тень и краснеют
+	float even = is_face * smoothstep(-0.2, 0.3, dot(NORMAL, f)) * smoothstep(-0.45, 0.25, dot(f, VIEW));
 	if (look > 0) {
 		float sun = LIGHT_IS_DIRECTIONAL ? 1.0 : 0.0;
-		vec3 m = normalize(mix(NORMAL, f, is_face * 0.86));      // лицо светится целиком, без пятен
+		vec3 m = normalize(mix(NORMAL, f, even * 0.86));      // лицо светится целиком, без пятен
 		float dd = dot(m, LIGHT);
 		float at = LIGHT_IS_DIRECTIONAL ? smoothstep(0.15, 0.7, ATTENUATION) : ATTENUATION;
 		at = mix(at, mix(0.55, 1.0, at), is_face * sun * (1.0 - sun_cast.w));
@@ -171,12 +174,12 @@ void light() {
 		vec3 sh = dark * sun * (look == 3 ? 0.52 : 0.60);
 		float lit;
 		if (look == 1) {            // чёткая граница и второй, самый светлый тон
-			lit = smoothstep(-0.02, 0.02, dd - 0.16 + is_face * 0.20) * at;
+			lit = smoothstep(-0.02, 0.02, dd - 0.16 + even * 0.20) * at;
 			vec3 q = mix(sh * 0.95, vec3(0.92), lit) + vec3(0.10) * smoothstep(-0.03, 0.03, dd - 0.55) * at;
-			q += vec3(0.34, 0.05, 0.05) * (0.25 + skin) * smoothstep(-0.09, 0.0, dd - 0.16 + is_face * 0.20) * (1.0 - smoothstep(0.0, 0.10, dd - 0.16 + is_face * 0.20)) * at;
+			q += vec3(0.34, 0.05, 0.05) * (0.25 + skin) * (1.0 - even) * smoothstep(-0.09, 0.0, dd - 0.16 + even * 0.20) * (1.0 - smoothstep(0.0, 0.10, dd - 0.16 + even * 0.20)) * at;
 			DIFFUSE_LIGHT += sunny / PI * q * 0.76;
 		} else if (look == 2) {     // мягкая граница с тёплой каймой, как кистью
-			lit = smoothstep(-0.12, 0.55, dd + is_face * 0.22) * at;
+			lit = smoothstep(-0.12, 0.55, dd + even * 0.22) * at;
 			vec3 q = mix(sh, vec3(1.0), lit) + mix(vec3(0.20, 0.04, 0.08), vec3(0.34, 0.09, 0.03), skin) * 4.0 * lit * (1.0 - lit) * 0.75;
 			q += vec3(0.10, 0.07, 0.02) * smoothstep(0.55, 0.95, dd) * at;
 			DIFFUSE_LIGHT += sunny / PI * q * 0.76;
@@ -202,10 +205,10 @@ void light() {
 		float sp = look == 1 ? smoothstep(0.93, 0.95, hh) * 0.5 : pow(hh, mix(12.0, 90.0, gloss.x));
 		SPECULAR_LIGHT += sunny / PI * sp * gloss.x * at * tone;
 	} else {
-	vec3 n = normalize(mix(NORMAL, f, is_face * 0.75));
+	vec3 n = normalize(mix(NORMAL, f, even * 0.75));
 	float d = dot(n, LIGHT);
 	float a = LIGHT_IS_DIRECTIONAL ? smoothstep(0.15, 0.7, ATTENUATION) : ATTENUATION;
-	float w = soft + is_face * 0.12;
+	float w = soft + even * 0.12;
 	float e = smoothstep(-w, w, d - 0.02) * a;
 	float edge = (1.0 - abs(e * 2.0 - 1.0)) * skin;
 	vec3 c = mix(LIGHT_IS_DIRECTIONAL ? dark * 0.50 : vec3(0.0), vec3(1.0), e);
