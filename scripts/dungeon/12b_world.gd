@@ -2705,6 +2705,9 @@ func _night_tick(delta: float) -> void:
 		_alert(e)
 		return
 
+var _warm_now := false   # рядом огонь или крыша: греешься
+var _cold_now := 0.0     # сколько тепла уходит в секунду на воздухе (меньше 0 — прибывает)
+
 func _needs_tick(delta: float) -> void:
 	var wd := _wdef()
 	if not wd.needs_enabled:
@@ -2753,6 +2756,10 @@ func _needs_tick(delta: float) -> void:
 		if rate > 0.0 and riding and not driving:
 			rate *= 1.3   # ветер в полёте
 		need_warm = clampf(need_warm - rate * dt, 0.0, 100.0)
+		_cold_now = rate
+	_warm_now = warm_src   # градусам наверху (13_hud.gd)
+	if warm_src or not surface:
+		_cold_now = 0.0
 	_climate_damage(dt)
 	# бодрость
 	var tire := 100.0 / maxf(1.0, wd.tired_minutes * 60.0)

@@ -137,11 +137,83 @@ func _place_tick() -> void:
 		parts.append(_dread_line())
 		if CFG.place_weather:
 			parts.append(_wx_title())
+		_deg_tick(get_process_delta_time())
+		if CFG.place_temp and world_on:
+			parts.append(_deg_word())
 		if CFG.place_biome:
 			parts.append(_place_biome)
 		if CFG.place_where and _place_name != _place_biome:
 			parts.append(_place_name)
+	hud_ui.set_air(_deg_word() if CFG.place_temp and world_on else "", _deg_way, _deg_bad)
 	hud_ui.set_place(parts, CFG.place_side, CFG.minimap_size, CFG.place_size, CFG.place_color if _dread_line() == "" else Color(1.0, 0.55, 0.45))   # днём перед страшной ночью строка краснеет
+
+# ───── ГРАДУСЫ ─────
+# Цифра — воздух вокруг героя: час, дождь, биом, огонь, крыша (world.tres → «Градусы наверху экрана»).
+# Стрелка — что с самим героем, и меряется по его теплу и прохладе: одежда, зонтик, друзья и еда учтены сами.
+const AIR_DAY := [[0.0, 0.0], [0.22, 0.0], [0.25, 0.2], [0.29, 0.44], [0.4, 0.85], [0.5, 1.0], [0.64, 1.0], [0.71, 0.44], [0.75, 0.25], [0.88, 0.0], [1.0, 0.0]]   # час → доля дневного тепла при рассвете 0.25 и закате 0.75
+var _deg := 999.0        # градусы на экране, подтягиваются к настоящим плавно
+var _deg_way := 0        # −1 — холодает, 1 — теплеет, 0 — ровно
+var _deg_bad := false    # во вред: замерзает или перегревается
+var _deg_t := 0.0
+var _deg_top := Vector2(-1, -1)   # больше всего тепла и прохлады за этот отрезок
+var _deg_was := Vector2(-1, -1)   # и за прошлый
+
+func _deg_word() -> String:
+	var n := roundi(_deg)
+	return "%s%d°" % ["+" if n > 0 else ("−" if n < 0 else ""), absi(n)]
+
+# доля дневного тепла: 0 — глубокая ночь, 1 — полдень
+func _deg_sun() -> float:
+	var dc := _cycle()
+	var t := day_time
+	if t < dc.dawn:   # свой час рассвета и заката в day_cycle.tres — кривая сдвигается за ним
+		t = t / maxf(0.01, dc.dawn) * 0.25
+	elif t > dc.dusk:
+		t = 1.0 - (1.0 - t) / maxf(0.01, 1.0 - dc.dusk) * 0.25
+	else:
+		t = clampf(t, dc.dawn, 0.5) - dc.dawn + 0.25 if t < 0.5 else 0.75 - (dc.dusk - t)
+	for i in range(1, AIR_DAY.size()):
+		if t <= AIR_DAY[i][0]:
+			return lerpf(AIR_DAY[i - 1][1], AIR_DAY[i][1], smoothstep(AIR_DAY[i - 1][0], AIR_DAY[i][0], t))
+	return 0.0
+
+func _deg_want() -> float:
+	var wd := _wdef()
+	if not surface:
+		return wd.air_cave
+	var sun := _deg_sun() if wd.day_night else 1.0
+	var t := lerpf(wd.air_night, wd.air_day, sun)
+	if _wx_active():
+		t -= wd.air_rain * clampf(_wx_f("rain", 0.0), 0.0, 1.0) * lerpf(0.3, 1.0, sun)
+	if _clim < 0.0:
+		t = lerpf(t, lerpf(wd.air_frost_night, wd.air_frost_day, sun), sqrt(minf(1.0, -_clim)))
+	elif _clim > 0.0:
+		t = lerpf(t, wd.air_heat, sqrt(minf(1.0, _clim)))
+	if _warm_now and (t < wd.air_fire or _indoors(player.global_position)):
+		t = lerpf(t, wd.air_fire, 0.75)
+	return t
+
+func _deg_tick(delta: float) -> void:
+	var want := _deg_want()
+	_deg = want if absf(_deg) > 200.0 else lerpf(_deg, want, 1.0 - exp(-delta * 1.2))
+	if not _wdef().needs_enabled:
+		_deg_way = 0
+		_deg_bad = false
+		return
+	var now := Vector2(need_warm, need_cool)
+	_deg_top = _deg_top.max(now)
+	_deg_t += delta
+	if _deg_t < 0.8:
+		return
+	var by := (_deg_top - _deg_was) / _deg_t if _deg_was.x >= 0.0 else Vector2.ZERO
+	_deg_t = 0.0
+	_deg_was = _deg_top
+	_deg_top = now
+	# на нуле тепло уже не убывает, но мороз и жара никуда не делись
+	var cold := by.x < -0.02 or need_warm <= 0.0 and _cold_now > 0.0 and by.x <= 0.0
+	var hot := by.y < -0.02 or need_cool <= 0.0 and _clim > 0.01 and not _clim_cover and by.y <= 0.0
+	_deg_bad = hot or cold
+	_deg_way = 1 if hot else (-1 if cold else (1 if by.x > 0.02 else (-1 if by.y > 0.02 else 0)))
 
 func _place_look() -> void:
 	if not surface:

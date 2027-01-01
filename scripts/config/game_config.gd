@@ -597,6 +597,7 @@ extends Resource
 @export var place_on := true
 @export var place_time := true                    ## писать время
 @export var place_weather := true                 ## писать погоду (название — title в config/weather; world.tres weather_on выключен — всегда «Ясно»)
+@export var place_temp := true                    ## писать градусы (сколько — world.tres → «Градусы наверху экрана»). Стрелка вниз — герой теряет тепло, вверх — теплеет, нет стрелки — всё ровно. Цифра голубая — замерзает, оранжевая — перегревается
 @export var place_biome := true                   ## писать биом (название — title в config/surface_biomes)
 @export var place_where := true                   ## писать место; рядом ничего нет — название земли, если оно не такое же, как у биома
 @export_range(1, 60, 1) var place_minutes := 1   ## часы идут шагами по столько минут (1 — каждую минуту)
