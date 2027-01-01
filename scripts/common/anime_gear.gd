@@ -9,11 +9,11 @@ extends RefCounted
 
 const DIR := "res://models/anime_gear/"
 # узел → кость человека
-const BONE := {"chest": "upperChest", "spine": "spine", "hips": "hips", "head": "head", "forearm": "LowerArm", "hand": "Hand", "shin": "LowerLeg", "foot": "Foot"}
+const BONE := {"chest": "upperChest", "spine": "spine", "hips": "hips", "head": "head", "mane": "head", "forearm": "LowerArm", "hand": "Hand", "shin": "LowerLeg", "foot": "Foot"}
 # вспомогательная кость: чей сустав и какая доля его поворота
 const HELP := {"pad": ["UpperArm", 0.5], "elbow": ["LowerArm", 0.5], "knee": ["LowerLeg", 0.5], "tas": ["UpperLeg", 0.75]}
 # мягкие узлы: гнутся по телу сразу за несколькими костями. coat — туловище и полы, cape — накидка, sleeve_L — рукав, boot_L — сапог
-const SOFT := {"coat": true, "cape": true, "sleeve": true, "boot": true}
+const SOFT := {"coat": true, "cape": true, "mantle": true, "sleeve": true, "boot": true}
 # что прячется: место тела, от, до (место по мерке: туловище, ноги, голова — высота; рука — 0…1 плечо, 1…2 предплечье), что: all — всё, body — всё, кроме ремней и шарфа, cloth — одежда и вещи, extra — рубаха и вещи. Нога и рука уходят ВНУТРЬ вещи: прятать их ниже её края
 const COAT := [["torso", 0.80, 1.255, "all"], ["torso", 1.25, 1.5, "top"], ["torso", 0.6, 0.93, "cloth"], ["leg", 0.74, 0.95, "all"], ["leg", 0.6, 0.95, "extra"], ["arm", -1.0, 1.8, "all"], ["arm", 1.7, 2.0, "cloth"], ["arm", 1.7, 2.0, "extra"], ["hand", 0.0, 1.0, "extra"]]
 # короткая куртка: штаны из-под неё видны
@@ -553,6 +553,18 @@ static func _fit(p: Vector3, zone: String, b: Dictionary, half := 0.0) -> Vector
 			q = Vector3(q.x * _rate(_pick(rm["torso"], TY, p.y, 0), _pick(m["torso"], TY, p.y, 0)), y, c1 + (q.z - c0) * _rate(h0, h1))
 		"coat", "cape":
 			return _fit(p, "chest", b)
+		"mantle":      # плащ до пят: ровный, изгибы спины не повторяет — только шире и дальше от неё, где герой крупнее
+			var kx := 0.0
+			var kz := 0.0
+			for i in TY.size():
+				kx = maxf(kx, _rate(rm["torso"][i][0], m["torso"][i][0]))
+				kz = minf(kz, float(m["torso"][i][2]) - float(rm["torso"][i][2]))
+			q = Vector3(q.x * kx, _climb(p.y, rj, j), q.z + clampf(kz, -0.05, 0.0) * smoothstep(0.0, -0.06, p.z))
+		"mane":      # волосы и венец: ширина головы — по её глубине, длинные уши в мерку не входят
+			q = _fit(p, "head", b)
+			var hr: Array = rm["head"]
+			var hm: Array = m["head"]
+			q.x = p.x * side * _rate(hr[5] - hr[2], hm[5] - hm[2])
 		"sleeve":
 			q = _limb(q, "leftUpperArm", "leftLowerArm", "arm", rj, rm, j, m).lerp(_limb(q, "leftLowerArm", "leftHand", "fore", rj, rm, j, m), smoothstep(-0.04, 0.04, q.x - rj["leftLowerArm"][0]))
 		"boot":
