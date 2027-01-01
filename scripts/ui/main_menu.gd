@@ -269,8 +269,8 @@ func _picture_path() -> String:
 	var c: GameConfig = Game.cfg
 	var dc := load("res://config/day_cycle.tres") as DayCycleDef if ResourceLoader.exists("res://config/day_cycle.tres") else null
 	var hour: float = dc.hold_hour if dc != null and dc.hold_time else c.menu_hour
-	# 2 — номер снимка: с 30 декабря по 1 января камера стояла в углу карты, у воды, и такие снимки больше не годятся
-	return PICTURE % str(hash([2, c.menu_seed, c.menu_cam_center, c.menu_cam_radius, c.menu_cam_height, c.menu_cam_tilt,
+	# 3 — номер снимка: изменился вид меню (камера, сглаживание) — увеличь, и прежние снимки больше не покажутся
+	return PICTURE % str(hash([3, c.menu_seed, c.menu_cam_center, c.menu_cam_radius, c.menu_cam_height, c.menu_cam_tilt,
 		c.menu_cam_start, c.menu_cam_outward, c.menu_cam_fov, hour]))
 
 func _picture() -> Texture2D:
