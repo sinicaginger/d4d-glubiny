@@ -22,6 +22,11 @@ func _st_cap() -> float:
 		return MAX_STAMINA
 	return MAX_STAMINA * (1.0 - _wdef().tired_stamina * (1.0 - need_rest / NF_TIRED))
 
+func _needs_full() -> void:   # выспался или возродился: иней пропадает сразу
+	super()
+	_nf_frost = 0.0
+	_nf_draw()
+
 func _needs_tick(delta: float) -> void:
 	super(delta)
 	stamina = minf(stamina, _st_cap())
