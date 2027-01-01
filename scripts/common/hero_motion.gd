@@ -67,6 +67,7 @@ var _feet := [{}, {}]
 var _low := 0.0
 var _look := 0.0
 var _dt := 0.016
+var _back := false
 var _half_step := -1
 var _dash_was := -1.0
 var _roll_back := false
@@ -114,6 +115,24 @@ func want() -> bool:
 		return false
 	return _setup()
 
+## позу ведёт кто-то другой (карабкается, лезет по верёвке): забыть, где стояли ступни и что показывали.
+## Иначе, выбравшись наверх, герой на миг тянул ногу к старому следу под скалой
+func forget() -> void:
+	_feet = [{}, {}]
+	_out.fill(Quaternion())      # начнёт прямо с клипа, переход делает ProcRig._ease
+	for a: Array in [_off, _spd]:
+		a.fill(Vector3.ZERO)
+	_hoff = Vector3.ZERO
+	_hspd = Vector3.ZERO
+	_ank_off = [Vector3.ZERO, Vector3.ZERO]
+	_low = 0.0
+	_dip = 0.0
+	_dip_v = 0.0
+	_sw = {}
+	_state = "idle"
+	_air = 0.0
+	own_swing = false
+
 ## свободна ли сейчас поза: сидя, на стене, на доске и при падении ведёт ProcRig
 func _free() -> bool:
 	return not rig.climbing and rig._sit_k <= 0.001 and rig.ride_board == Vector3.ZERO and rig.skid < 0.3
@@ -127,6 +146,8 @@ func apply(dt: float) -> bool:
 		return false
 	var go := 1.0 if _free() else 0.0
 	if k <= 0.0 and go <= 0.0:
+		if _state != "":
+			forget()
 		_state = ""
 		return false
 	_dt = clampf(dt, 0.0005, 0.1)
@@ -224,6 +245,7 @@ func _move() -> void:
 		_enter("run" if spd > 0.5 else "idle", 0.1)
 	if _state != "land":
 		if spd > 0.35 and _state != "run":
+			_dir = atan2((inv * flat).x, (inv * flat).z)      # сразу туда, куда пошёл, а не от прошлой прогулки
 			_ph = 0.3 if randf() < 0.5 else 0.8      # одна нога стоит, другая уже выносится вперёд
 			_enter("run", 0.07)
 		elif spd < 0.2 and _state != "idle":
@@ -315,7 +337,13 @@ func _loco(q: Array[Quaternion]) -> Vector3:
 	var L := lerpf(La, Lb, w)
 	var ratio := _v / maxf(0.05, lerpf(sp[i], sp[i + 1], w))
 	_reach = clampf(pow(ratio, 0.5), 0.6, 1.25)
-	var back := absf(_dir) > deg_to_rad(100.0)
+	# спиной вперёд: таз смотрит в другую сторону. Порог с запасом, а разворот таза — плавный, иначе ноги
+	# перекручивались за один кадр (сорвался спиной вперёд, отступает или идёт боком, целясь)
+	var back := absf(_dir) > deg_to_rad(80.0 if _back else 112.0)
+	if back != _back:
+		_back = back
+		_half = maxf(_half, 0.09)
+		_jump = true
 	_ph = fposmod(_ph + minf(_v, sp[2] * 1.3) / maxf(0.1, L * _reach) * _dt * (-1.0 if back else 1.0), 1.0)
 	var a := lib.sample(g[i], (_ph + float(lib.clips[g[i]]["foot"])) * lib.length(g[i]), q)
 	var b := lib.sample(g[i + 1], (_ph + float(lib.clips[g[i + 1]]["foot"])) * lib.length(g[i + 1]), _qc)
@@ -342,6 +370,7 @@ var closed := 0.0            # насколько стоит закрыто
 var stand := ""              # какая стойка
 var _stand_go := false       # встаёт в неё (а не выходит)
 var _breath := 0.0
+var _was_at := Vector3.INF
 var _toe_k := 0.0              # насколько носки и колени — по стойке
 var _toe := [0.0, 0.0]
 var _ank := [Vector3.ZERO, Vector3.ZERO]          # где щиколотки были в прошлом кадре
@@ -648,6 +677,9 @@ func _plant(tg: Array, sc: float) -> float:
 	var drop := 0.0
 	var c := conf()
 	var run: bool = _state == "run" and _sw_legs() < 0.5
+	if _was_at.distance_to(gt.origin) > 1.0:      # перенесли на другое место
+		_feet = [{}, {}]
+	_was_at = gt.origin
 	var yaw := gt.basis.get_euler().y
 	_spin = absf(angle_difference(_yaw, yaw)) / _dt > 7.0      # удар с оборотом: ступни крутятся вместе с героем
 	_yaw = yaw
@@ -672,6 +704,8 @@ func _plant(tg: Array, sc: float) -> float:
 			f["step"] = -1.0
 			f["last"] = w
 			continue
+		var lag := (f["at"] as Vector3) - w
+		f["at"] = w + Vector3(lag.x, 0, lag.z).limit_length(0.35) + Vector3(0, lag.y, 0)      # дальше нога не дотянется
 		var down := up < c.contact * ank * 0.55 if run else true      # на бегу — по высоте, в ударе и приземлении — как у бойца в записи
 		if not run and not _sw.is_empty():
 			down = lib.planted(_sw["clip"], _sw_t, s)
@@ -734,4 +768,11 @@ func _plant(tg: Array, sc: float) -> float:
 			t = Basis.IDENTITY.slerp(t, kk)
 			glob[o + 2] = t * glob[o + 2]
 			glob[o + 3] = t * glob[o + 3]
-	return clampf(drop, 0.0, rig.max_crouch / sc)
+	drop = clampf(drop, 0.0, rig.max_crouch / sc)
+	# на крутом камне земля под ногой бывает у самого таза: так высоко ступню не поднимает
+	for s in 2:
+		var t: Vector3 = tg[s]
+		var lift := maxf(0.0, float((_feet[s] as Dictionary)["gy"]))
+		var top := (sk.get_bone_global_rest(_ids[14 + s * 4]).origin.y - drop) * 0.5
+		tg[s] = Vector3(t.x, maxf(minf(t.y, top), t.y - lift), t.z)
+	return drop
