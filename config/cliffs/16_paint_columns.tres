@@ -18,3 +18,5 @@ cavity = 0.0
 spots = 0.15
 crumb = 0.2
 bulge = 0.4
+block_wide = 0.6
+block_tall = 1.5

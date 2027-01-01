@@ -14,6 +14,7 @@ uniform float solid = 0.65;
 uniform float embers = 1.0;
 uniform float bare = 0.9;
 uniform vec2 wind = vec2(0.0);
+uniform float life = 1.0;         // 1 — горит, к 0 догорает: языки оседают, рвутся и темнеют, угли гаснут последними
 uniform float own_seed = -1.0;   // огонь, который движется (на горящем враге): случайность не от места, а своя
 
 varying flat vec4 cell;   // углы двух соседних кадров
@@ -49,6 +50,7 @@ void vertex() {
 		// сверху пламя видно не с ребра: полотнище наполовину поворачивается к камере
 		vec3 rise = normalize(mix(vec3(0.0, 1.0, 0.0), up, 0.45));
 		vec2 s = size * (1.0 - 0.3 * small);
+		s.y *= 0.45 + 0.55 * smoothstep(0.0, 0.9, life);      // ниже, но не уже
 		float y = VERTEX.y;
 		p = side * VERTEX.x * s.x + rise * y * s.y + back * (0.12 - 0.2 * small) * size.x * 0.4;
 		p += side * (0.16 * small * size.x * (INSTANCE_CUSTOM.y - 0.5));
@@ -74,7 +76,7 @@ void vertex() {
 		float d = distance(org + c, CAMERA_POSITION_WORLD);
 		float w = max(0.011 * mix(0.6, 1.3, rnd(n + 5.5)), d * 0.0011) * (1.0 - age * age) * step(d, 45.0);
 		p = c + (side * VERTEX.x + up * (VERTEX.y - 0.5)) * w * 2.0;
-		info.z = (1.0 - age) * (0.6 + 0.4 * sin(TIME * 31.0 + n)) * (1.0 - smoothstep(25.0, 45.0, d));
+		info.z = step(INSTANCE_CUSTOM.y, life * 1.2) * (1.0 - age) * (0.6 + 0.4 * sin(TIME * 31.0 + n)) * (1.0 - smoothstep(25.0, 45.0, d));
 	}
 	VERTEX = p;
 }
@@ -88,7 +90,10 @@ void fragment() {
 		vec2 dy = dFdy(q) / 8.0;
 		vec2 v = mix(textureGrad(flame_t, (cell.xy + u) / 8.0, dx, dy).rg, textureGrad(flame_t, (cell.zw + u) / 8.0, dx, dy).rg, info.y);
 		float l = v.x * smoothstep(0.02, 0.2, 1.0 - q.y) * info.z;
-		float h = v.y * (0.55 + 0.6 * v.x);
+		// догорая, пламя рвётся сверху вниз: остаётся только самое плотное у земли
+		float cut = (1.0 - life) * (0.55 + 0.45 * (1.0 - q.y));
+		l *= smoothstep(cut, cut + 0.25, v.x + life * 0.25) * smoothstep(0.0, 0.25, life);
+		float h = v.y * (0.55 + 0.6 * v.x) * (0.55 + 0.45 * life);
 		c = mix(tip_color, flame_color, smoothstep(0.05, 0.35, h));
 		c = mix(c, core_color, smoothstep(0.35, 0.85, h));
 		c *= l * bright * (0.45 + 0.75 * h);
@@ -96,7 +101,7 @@ void fragment() {
 	} else if (info.x < 1.5) {
 		float r = length(q - 0.5) * 2.0;
 		float k = 1.0 - smoothstep(0.0, 1.0, r);
-		c = flame_color * k * k * embers * 0.9 * (0.85 + 0.15 * sin(TIME * 3.1) * sin(TIME * 1.7));
+		c = flame_color * k * k * embers * 0.9 * smoothstep(0.0, 0.3, life) * (0.85 + 0.15 * sin(TIME * 3.1) * sin(TIME * 1.7));
 		a = 0.0;
 	} else if (info.x > 2.5) {
 		float r = length(q - 0.5) * 2.0;

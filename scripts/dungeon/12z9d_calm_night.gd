@@ -555,7 +555,9 @@ func _cn_close(s: Dictionary, soft: bool) -> void:
 		if not is_instance_valid(it["node"]):
 			continue
 		var nd: Node3D = it["node"]
-		if soft and surface:
+		if soft and surface and Vanish.on():
+			Vanish.melt(nd, randf_range(1.5, 3.0))
+		elif soft and surface:
 			var tw := nd.create_tween()
 			tw.tween_property(nd, "scale", Vector3.ONE * 0.05, randf_range(1.0, 2.5))
 			tw.tween_callback(nd.queue_free)

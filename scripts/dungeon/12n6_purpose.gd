@@ -219,10 +219,15 @@ func _pur_flee(n: Node3D) -> void:
 	var size := n.scale
 	var tw := n.create_tween()
 	tw.tween_interval(randf_range(0.0, 0.5))
+	var real := Vanish.on()
 	tw.tween_method(func(k: float) -> void:
 		var p := from + away * far * k
 		n.global_position = _bird_ground(p) + Vector3(0, up + absf(sin(k * 20.0)) * 0.2, 0)
-		n.scale = size * (1.0 - smoothstep(0.75, 1.0, k) * 0.95), 0.0, 1.0, 2.6)
+		if real:
+			if k > 0.7:
+				Vanish.melt(n, 0.75)
+		else:
+			n.scale = size * (1.0 - smoothstep(0.75, 1.0, k) * 0.95), 0.0, 1.0, 2.6)
 	tw.tween_callback(n.queue_free)
 
 # мирные приходят на освобождённую поляну: не на глазах вплотную, а с краю

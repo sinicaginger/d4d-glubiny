@@ -1022,9 +1022,12 @@ func _ask_thing(q: Dictionary, delta: float) -> bool:
 				_ask_soft = 0.4
 			if float(q["t"]) <= 0.0:
 				_gf_free(q["body"])
-				var tw := n.create_tween()
-				tw.tween_property(n, "scale", Vector3(0.4, 0.02, 0.4), 0.6).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_BACK)
-				tw.tween_callback(n.queue_free)
+				if Vanish.on():
+					Vanish.melt(n, 1.0)
+				else:
+					var tw := n.create_tween()
+					tw.tween_property(n, "scale", Vector3(0.4, 0.02, 0.4), 0.6).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_BACK)
+					tw.tween_callback(n.queue_free)
 				_ask_motes(Vector3(n.global_position.x, q["top"], n.global_position.z), 1.5, 1.2, Color(0.8, 1.0, 0.65))
 				return false
 		AK_CLOUD:

@@ -610,6 +610,15 @@ func _fx_list() -> Array:
 			out.append(["res://shaders/%s.gdshader" % f, quad])
 	for f: String in ["campfire", "campfire_smoke", "oil_fire", "oil_lake", "aurora", "keep_beam", "night_root", "keep_spark", "mirage", "smog", "rainbow", "sun_beams", "angel", "rye", "dread_ash", "dread_storm", "ground_mark", "water_shell", "storm_shell"]:
 		out.append(["res://shaders/%s.gdshader" % f, quad])
+	if Vanish.on():      # пыль и то, что тает: чурбаки, обломки, срубленные деревья
+		out.append([_dust_mat(), quad])
+		if AnimeBuild.on():
+			out.append([HomeLook.mat(), LogMesh.chunk_smooth(0.3, LogMesh.cols(Color(0.4, 0.3, 0.2), Color(0.8, 0.6, 0.4), Color(0.3, 0.5, 0.2))), 0.5])
+		var bit := DeadTowerMesh.new()
+		bit.box(Transform3D(), Vector3.ONE * 0.1, Color.GRAY, 0.0)
+		out.append(["res://shaders/old_yard.gdshader", bit.done(), 0.5])
+		for m: ShaderMaterial in _fairy_mats():
+			out.append([m, FairyMesh.scrap(m.shader.resource_path.contains("wood")), 0.5])
 	for m: ShaderMaterial in _fairy_mats():   # сказочные деревья: у их сеток свой набор данных
 		out.append([m, FairyMesh.scrap(m.shader.resource_path.contains("wood"))])
 	return out

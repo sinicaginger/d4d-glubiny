@@ -16,6 +16,7 @@ uniform float dry_size = 45.0;
 uniform float spots = 0.28;
 uniform float spots_size = 23.0;
 uniform vec3 grass_tint : source_color = vec3(1.0);
+uniform float rock_cos_sand = 0.8;   // то же в песках: там камень проступает и между глыбами, с мягким рваным краем
 uniform float rock_cos = 0.8;     // наклон, с которого начинается камень (косинус)
 
 // Дороги (07i_roads.gd, виды — config/roads). Карта roads: r — до края (128 — сам край, больше — внутри), g — вид, b — до середины (128 — середина); 1/32 м; a — штрихи разметки

@@ -912,7 +912,7 @@ func _kill_enemy(i: int) -> void:
 	if String(e["on_death"]) == "explode" and not bool(e.get("fell", false)):
 		_explode(pos, String(e["name"]))
 	var fell := bool(e.get("fell", false))
-	_burst(pos + Vector3(0, 0.6, 0), e["base_color"], 16, 5.0)
+	_death_bits(pos, e)
 	var g: int = int(e["gold"])
 	if g > 0 and randf() < 0.75 and not fell:
 		_drop_gold(pos, randi_range(g, g * 2 + floor_level))
@@ -1000,6 +1000,14 @@ func _kill_enemy(i: int) -> void:
 	if kind == "boss":
 		_on_boss_dead(pos)
 
+# кубики, на которые он рассыпается (если он рассыпается по-новому, 13f_strike_fx.gd, их нет)
+func _death_bits(pos: Vector3, e: Dictionary) -> void:
+	_burst(pos + Vector3(0, 0.6, 0), e["base_color"], 16, 5.0)
+
+# побеждённый рассыпается в своём размере (13f_strike_fx.gd), а не сжимается
+func _death_soft() -> bool:
+	return false
+
 # побеждённый на миг раздувается, съёживается и лопается облачком; сам узел живёт, сколько и жил, только не виден
 const PUFF_AT := 0.2
 var _puff_mesh: SphereMesh
@@ -1020,6 +1028,9 @@ func _death_pop(e: Dictionary) -> void:
 # облачко из круглых клубов: разлетаются, набухают и тают. h — рост того, кто лопнул
 func _puff(at: Vector3, h: float, col: Color) -> void:
 	if at.distance_squared_to(player.global_position) > 80.0 * 80.0:
+		return
+	if Vanish.on():
+		_dust(at, h, col)
 		return
 	if _puff_mesh == null:
 		_puff_mesh = SphereMesh.new()
@@ -1066,6 +1077,52 @@ func _puff(at: Vector3, h: float, col: Color) -> void:
 	world_root.add_child(p)
 	p.finished.connect(p.queue_free)
 	p.emitting = true
+
+# пыль вместо облачка: прозрачные клубы расходятся, растут и тают
+var _dust_mesh: QuadMesh
+func _dust(at: Vector3, h: float, col: Color) -> void:
+	if _dust_mesh == null:
+		_dust_mesh = QuadMesh.new()
+		_dust_mesh.material = _dust_mat()
+	var k := clampf(h, 0.5, 5.0) * CFG.death_puff_size
+	var p := CPUParticles3D.new()
+	p.mesh = _dust_mesh
+	p.one_shot = true
+	p.explosiveness = 0.9
+	p.amount = clampi(int(8.0 + h * 2.0), 8, 16)
+	p.lifetime = 1.5
+	p.lifetime_randomness = 0.35
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = k * 0.55
+	p.direction = Vector3.UP
+	p.spread = 95.0
+	p.initial_velocity_min = k * 0.5
+	p.initial_velocity_max = k * 1.5
+	p.damping_min = k * 0.5
+	p.damping_max = k * 0.9
+	p.gravity = Vector3(0, 0.12, 0)
+	p.scale_amount_min = k * 0.75
+	p.scale_amount_max = k * 1.15
+	var cv := Curve.new()      # только растёт
+	cv.add_point(Vector2(0.0, 0.45))
+	cv.add_point(Vector2(0.3, 0.8))
+	cv.add_point(Vector2(1.0, 1.0))
+	p.scale_amount_curve = cv
+	var gr := Gradient.new()
+	gr.offsets = PackedFloat32Array([0.0, 0.12, 0.4, 1.0])
+	gr.colors = PackedColorArray([Color(col, 0.0), Color(col, 0.26), Color(col, 0.16), Color(col, 0.0)])
+	p.color_ramp = gr
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.position = at
+	world_root.add_child(p)
+	p.finished.connect(p.queue_free)
+	p.emitting = true
+
+func _dust_mat() -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/soft_dust.gdshader")
+	m.set_shader_parameter("smoke_t", _fire_pics.mips(_fire_def().smoke_tex, Color(1, 1, 1, 0)))
+	return m
 
 func _on_boss_dead(pos: Vector3) -> void:
 	boss_alive = false
@@ -1538,7 +1595,11 @@ func _update_enemies(delta: float) -> void:
 			if float(e["burn_tick"]) <= 0.0:
 				e["burn_tick"] = 0.5
 				e["hp"] = float(e["hp"]) - 1.5 * _power()
-				_burst(en.global_position + Vector3(0, 0.6, 0), Color(1.0, 0.5, 0.1), 2, 2.0)
+				if Vanish.on():
+					for sp in 3:
+						_spark_up(en.global_position + Vector3(randf_range(-0.3, 0.3), 0.6, randf_range(-0.3, 0.3)), Color(1.0, 0.5, 0.1))
+				else:
+					_burst(en.global_position + Vector3(0, 0.6, 0), Color(1.0, 0.5, 0.1), 2, 2.0)
 		if float(e["poison_t"]) > 0.0:
 			e["poison_t"] = float(e["poison_t"]) - delta
 			if fmod(float(e["poison_t"]), 0.7) < delta:
