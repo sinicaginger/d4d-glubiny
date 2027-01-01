@@ -107,6 +107,7 @@ func _anime_show(nm: String) -> void:
 	AnimeBody.forget()
 	_mob3d_stop()       # фон дособирает по старому набору
 	AnimeBeast.forget()
+	GoblinRig.forget()
 	VrmHero.relight()
 	if nm in ["look", "rim", "soft"]:
 		IconVox.relight()
@@ -119,7 +120,7 @@ func _anime_show(nm: String) -> void:
 		call("_things_show", nm == "things")
 	if nm in ["mouth", "line", "rim", "soft", "look", "hero", "men"]:
 		_figure_show()
-	if nm in ["mobs", "look", "rim", "soft"]:
+	if nm in ["mobs", "goblins", "look", "rim", "soft"]:
 		_mob_mats.clear()
 		_mob3d_forget()
 		for e: Dictionary in enemies:

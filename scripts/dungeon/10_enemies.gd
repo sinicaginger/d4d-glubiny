@@ -277,6 +277,7 @@ func _spawn_enemy(pos: Vector3, kind: String, lvl := 0) -> Dictionary:
 	e["shadow"] = root.get_node_or_null("Shadow")
 	e["base_mod"] = spr.modulate
 	e["h"] = hpx * px
+	_gob_h(e)
 	e["y"] = by
 	var g := _fh(_cell_of(pos))
 	e["gy"] = g
@@ -477,7 +478,11 @@ func _mob3d_warm() -> void:
 	var edef: EnemyDef = Game.enemy_defs.get(kind)
 	if edef == null or kind == "boss":
 		return
-	if AnimeBeast.mob_on(edef) and not AnimeBeast.fetch(edef.id):
+	if GoblinRig.has(edef):
+		if not GoblinRig.fetch(edef.id):
+			_mob3d_todo.push_front(kind)
+			return
+	elif AnimeBeast.mob_on(edef) and not AnimeBeast.fetch(edef.id):
 		_mob3d_todo.push_front(kind)       # фигура ещё читается с диска: спросить в следующий раз
 		return
 	var e := {"ghostly": false, "light": Color(0, 0, 0, 0)}
@@ -527,6 +532,18 @@ func _mob3d_grow(e: Dictionary) -> void:
 	e["grown"] = true
 	_mob3d_redo(e)
 
+# полоска жизни и метки — над головой гоблина, а не картинки, по которой он был ростом раньше
+func _gob_h(e: Dictionary) -> void:
+	var h := _gob_base(e)
+	var k := 1.0
+	if e.has("m3d") and e["m3d"] is GoblinRig:
+		k = maxf(1.0, float((e["m3d"] as Node).get_meta("tall")) * 0.95 / maxf(h, 0.1))
+	e["h"] = h * k
+	e["gob_k"] = k
+
+func _gob_base(e: Dictionary) -> float:
+	return float(e["h"]) / float(e.get("gob_k", 1.0))
+
 const GROWN_K := 1.25        # взрослый выше детёныша во столько раз
 var _grown_defs := {}
 
@@ -562,6 +579,10 @@ func _mob3d_attach(e: Dictionary, root: Node3D, spr: Sprite3D, edef: EnemyDef, k
 	var m: Node3D = (_mob3d_cache[key] as Node3D).duplicate()
 	if String(m.get_meta("shape", "")) != "raptor":   # у хищной птицы взмахи свои
 		m.set_meta("shape", shape)
+	if m is GoblinRig:
+		if not e.has("gob"):
+			e["gob"] = randi() % 1000      # кто из двоих и в какой миг дышит
+		(m as GoblinRig).dress(e["gob"])
 	var holder := Node3D.new()
 	holder.name = "Mob3DHolder"
 	holder.position.y = -by if shape != "flyer" and shape != "ghost" else 0.0
@@ -594,7 +615,8 @@ func _mob3d_redo(e: Dictionary) -> void:
 		return
 	var root: Node3D = e["node"]
 	var lod := bool(e.get("m3d_lod", false))
-	_mob3d_attach(e, root, spr, edef, e["kind"], float(e["h"]), 0.0)
+	_mob3d_attach(e, root, spr, edef, e["kind"], _gob_base(e), 0.0)
+	_gob_h(e)
 	var now: Node3D = e["m3d_h"]
 	if now == old:
 		return
@@ -645,6 +667,11 @@ void fragment() {
 
 # вспышка/окраска моба: белый — общий материал модели; иначе — свой материал этого моба
 func _mob3d_tint(e: Dictionary, m: Node3D, md: Color, lit: bool) -> void:
+	if m is GoblinRig:
+		(m as GoblinRig).tint(md)
+		if CFG.pixel_view:
+			PixelView.tint(m, md)
+		return
 	var plain := md.is_equal_approx(Color.WHITE)
 	var mat: ShaderMaterial = null
 	if not plain:
@@ -732,6 +759,11 @@ func _mob3d_update(delta: float) -> void:
 		if bool(e.get("m3d_lod", false)):
 			pass   # кусок целиком: только поворот и масштаб (ниже)
 		else:
+			if m is GoblinRig:
+				var g := m as GoblinRig
+				g.left = float(e["tt"]) if st == "windup" else -1.0
+				g.total = float(e["windup"]) * CFG.enemy_windup_mult
+				g.hurt = float(e.get("stun", 0.0)) > 0.0
 			MobModel.animate(m, float(e["m3d_ph"]), spd if not e.has("hop") else 0.0, att, t + float(e.get("ph", 0.0)), bool(e.get("flying", false)))
 			if e.has("sunk"):   # врыт в землю (EnemyHandle.sink)
 				m.position.y -= float(e["sunk"])
@@ -1753,6 +1785,8 @@ func _body_of(e: Dictionary) -> float:
 
 # половина ширины модели: у длинных (зверь, жук) — ближе к длинной стороне
 func _model_body(m: Node3D) -> float:
+	if m is GoblinRig:
+		return (m as GoblinRig).body()
 	var bb := AABB()
 	for ch in m.get_children():
 		if ch is VisualInstance3D and ch.name != "Whole":

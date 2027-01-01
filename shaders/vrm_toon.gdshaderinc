@@ -11,9 +11,22 @@ uniform float bump_k = 1.0;
 uniform float soft = 0.06;
 uniform float rim = 0.35;
 uniform float lift = 0.06;
+#ifdef ATLAS                         // всё на одной картинке (goblin.gdshader): что кожа, лицо и волосы — в цвете вершин, куда смотрит голова — в касательной
+varying float skin;
+varying float is_face;
+varying float is_hair;
+varying float ao;
+varying vec3 ahead;
+uniform vec4 mod = vec4(1.0);
+uniform float glow = 0.0;
+#else
 uniform float skin = 0.0;           // кожа: граница тени тёплая
 uniform float is_face = 0.0;        // лицо: свет ровный, без пятен от носа
 uniform float is_hair = 0.0;        // волосы: блестящее кольцо
+instance uniform vec4 mod = vec4(1.0);
+instance uniform float glow = 0.0;
+instance uniform vec3 ahead = vec3(0.0, 0.0, 1.0);   // куда смотрит голова, в мире
+#endif
 // герой из частей (HeroMaker): картинка хранит не цвет, а доли. 1 — волосы и радужка: R тень, G светлое, B блик; 2 — ткань: к картинке прибавляются места dye_a, dye_b, dye_c (R, G, B); 3 — кожа тела (dye_d) с чулками dye_a и гольфами dye_b (a — надеты)
 uniform int dye = 0;
 uniform sampler2D zones : filter_linear_mipmap_anisotropic, hint_default_black;
@@ -25,16 +38,17 @@ uniform vec4 tip : source_color = vec4(1.0, 1.0, 1.0, 0.0);        // кончи
 uniform vec4 tip_b : source_color = vec4(0.5, 0.5, 0.5, 1.0);
 uniform vec4 tip_c : source_color = vec4(1.0);
 uniform int look = 0;               // шейдер персонажей: 0 как было, 1 аниме, 2 рисованный свет, 3 студийный глянец
-instance uniform vec4 mod = vec4(1.0);
-instance uniform float glow = 0.0;
-instance uniform vec3 ahead = vec3(0.0, 0.0, 1.0);   // куда смотрит голова, в мире
-
 varying vec3 dark;
 varying vec2 gloss;
 varying vec3 obj;
 varying float ring;                 // кольцо на волосах
 varying float up;
 
+#ifdef ATLAS
+vec4 paint(vec2 uv, float lod) {
+	return lod < 0.0 ? texture(tex, uv) : textureLod(tex, uv, lod);
+}
+#else
 vec4 paint(vec2 uv, float lod) {
 	if (dye == 1) {
 		vec4 z = lod < 0.0 ? texture(zones, uv) : textureLod(zones, uv, lod);
@@ -56,9 +70,17 @@ vec4 paint(vec2 uv, float lod) {
 	}
 	return t;
 }
+#endif
 
 void vertex() {
 	obj = VERTEX;
+#ifdef ATLAS
+	skin = COLOR.r;
+	is_face = COLOR.g;
+	is_hair = COLOR.b;
+	ao = COLOR.a;
+	ahead = normalize((MODEL_MATRIX * vec4(TANGENT, 0.0)).xyz);
+#endif
 }
 
 void fragment() {
@@ -68,10 +90,16 @@ void fragment() {
 #else
 	if (t.a < cut) discard;
 #endif
+#ifdef ATLAS
+	t.rgb *= mix(0.6, 1.0, smoothstep(0.15, 0.95, ao));
+	dark = t.rgb * mix(vec3(0.84, 0.78, 0.92), vec3(0.84, 0.88, 1.10), skin);      // синяя кожа темнеет в синеву, не в розовый
+	gloss = texture(mask, UV).gb;
+#else
 	dark = (dye > 0 ? t.rgb : texture(shade_tex, UV).rgb * color.rgb) * shade.rgb;
 	gloss = texture(mask, UV).gb;
 	NORMAL_MAP = texture(bump, UV).xyz;
 	NORMAL_MAP_DEPTH = bump_k;
+#endif
 	ring = 0.0;
 	up = (INV_VIEW_MATRIX * vec4(normalize(NORMAL), 0.0)).y;
 	if (look > 0) {
@@ -99,6 +127,12 @@ void fragment() {
 	vec3 n = normalize(NORMAL);
 	float fr = pow(1.0 - clamp(dot(n, VIEW), 0.0, 1.0), 3.0);
 	EMISSION = ALBEDO * (lift + glow) + ALBEDO * smoothstep(0.35, 0.6, fr) * rim * 0.5 * (1.0 - is_face) * (look == 0 ? 1.0 : 0.25);
+#ifdef ATLAS
+	EMISSION += ALBEDO * texture(mask, UV).r * 1.1;      // глаза светятся
+#endif
+#ifdef FADE
+	ALPHA = clamp(mod.a, 0.0, 1.0);
+#endif
 #ifdef BLEND
 	ALPHA = t.a;
 #endif
@@ -137,7 +171,11 @@ void light() {
 		// светлый край со стороны солнца
 		float edge_ = (1.0 - nv) * smoothstep(-0.6, 0.3, dot(NORMAL, LIGHT)) * (1.0 - is_face * 0.7);
 		float k = look == 1 ? smoothstep(0.62, 0.68, edge_) * 0.34 : (look == 2 ? smoothstep(0.45, 0.85, edge_) * 0.52 : pow(1.0 - nv, 4.0) * 0.30);
+#ifdef ATLAS
+		SPECULAR_LIGHT += LIGHT_COLOR / PI * sun * k * mix(mix(vec3(1.0, 0.90, 0.74), ALBEDO * 1.6, 0.45), vec3(0.34, 0.46, 0.95), skin * 0.85) * mix(0.35, 1.0, at);      // на синей коже край голубой
+#else
 		SPECULAR_LIGHT += LIGHT_COLOR / PI * sun * k * mix(vec3(1.0, 0.90, 0.74), ALBEDO * 1.6, 0.45) * mix(0.35, 1.0, at);
+#endif
 		// волосы, кожа ремней и металл
 		SPECULAR_LIGHT += LIGHT_COLOR / PI * sun * ring * mix(vec3(1.0, 0.97, 0.92), ALBEDO * 1.8, 0.45) * mix(0.30, 1.0, lit);
 		vec3 tone = mix(vec3(0.55), ALBEDO * 2.4 + 0.10, gloss.y);
