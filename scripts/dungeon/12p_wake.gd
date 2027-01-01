@@ -121,6 +121,10 @@ func _wk_reset() -> void:
 	flow_from = Vector2i(-999, -999)
 	Engine.time_scale = 1.0
 	hitstop_until = 0
+	_hitstop_rest = 0
+	flurry_until = 0
+	set("parry_until", 0)
+	_slow_free = 0
 	_wev_end(false, true)
 	_wev_at = Vector3.INF
 	_wev_left = _wev_def().first

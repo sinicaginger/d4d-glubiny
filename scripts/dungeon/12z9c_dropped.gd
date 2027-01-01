@@ -1,23 +1,37 @@
 extends "res://scripts/dungeon/12z9b_scrap.gd"
 # ВЕЩИ НА МЕСТЕ ГИБЕЛИ: всё, что отняла смерть (12z3_death.gd), лежит там, где герой погиб, и ждёт. Настройки — config/death.tres → leave.
-# Живут в мире: sv["dropped"] = [{hero, at: [x, y, z], things: [{w: "inv"/"eq", k: ячейка, it}], gold, torches, litter, wonders, relics, spots}].
+# Каждая вещь лежит отдельно и подбирается как любая добыча: наступить или [E]. Кнопки «забрать всё разом» нет.
+# Живут в мире: sv["dropped"] = [{hero, at: [x, y, z], things: [{w, k, it / n / id, at: [x, y, z]}]}]. w: "inv" и "eq" — ячейка k, ещё "gold", "torches", "litter", "wonder", "relic".
 # Вторая смерть первую кучу не стирает. Погиб в воде — на последнем берегу, в пещере — у входа в неё: этажи каждый раз новые.
 
-const DROP_SEEN := 16        # столько вещей видно на земле, остальные лежат под ними
 const DROP_FAR := 90.0       # дальше не рисуются, м
+const DROP_STEP := 0.9       # с такого расстояния подбирается сама (как в 11_combat.gd)
 
-var _drop_put: Array[Dictionary] = []     # что стоит в мире: {pile, node, it}
+var _drop_put: Array[Dictionary] = []     # что стоит в мире: {pile, thing, node, it}
+var _drop_save_t := 0.0                   # подобрал — сохраниться, когда закончит
 
 func _drops() -> Array:
 	if not sv.get("dropped") is Array:
 		sv["dropped"] = []
 	return sv["dropped"]
 
-func _drop_count(p: Dictionary) -> int:
-	return (p["things"] as Array).size() + (p["relics"] as Array).size() + (p["wonders"] as Array).size()
-
-func _drop_empty(p: Dictionary) -> bool:
-	return _drop_count(p) == 0 and int(p["gold"]) <= 0 and int(p["torches"]) <= 0 and (p["litter"] as Dictionary).is_empty()
+# прежние сохранения держали золото, факелы и прочее отдельно от вещей: сложить в один список
+func _drop_bits(p: Dictionary) -> Array:
+	var th: Array = p["things"]
+	for k: String in ["gold", "torches"]:
+		if int(p.get(k, 0)) > 0:
+			th.append({"w": k, "n": int(p[k])})
+		p.erase(k)
+	if not (p.get("litter", {}) as Dictionary).is_empty():
+		th.append({"w": "litter", "n": p["litter"]})
+	for id: String in p.get("wonders", []):
+		th.append({"w": "wonder", "id": id})
+	for id: String in p.get("relics", []):
+		if RELICS.has(id):
+			th.append({"w": "relic", "id": id})
+	for k: String in ["litter", "wonders", "relics", "spots"]:
+		p.erase(k)
+	return th
 
 # ───── ГИБЕЛЬ ─────
 
@@ -40,7 +54,7 @@ func _death_loss() -> String:
 	for k: String in worn:
 		if not (worn[k] as Dictionary).is_empty() and not equip.has(k):
 			(p["things"] as Array).append({"w": "eq", "k": k, "it": worn[k]})
-	if _drop_empty(p):
+	if _drop_bits(p).is_empty():
 		return text
 	var at := _drop_at()
 	p["at"] = [at.x, at.y, at.z]
@@ -90,14 +104,15 @@ func _drop_floor(p: Vector3) -> Vector3:
 
 func _drop_spots(p: Dictionary) -> void:
 	var at := Vector3(float(p["at"][0]), float(p["at"][1]), float(p["at"][2]))
-	var spots: Array = []
-	for i in DROP_SEEN:
-		var q := at + Vector3(cos(i * 2.4), 0, sin(i * 2.4)) * (0.4 + 0.52 * sqrt(float(i)))
+	var th: Array = p["things"]
+	for i in th.size():
+		if (th[i] as Dictionary).has("at"):
+			continue
+		var q := at + Vector3(cos(i * 2.4), 0, sin(i * 2.4)) * (0.5 + 0.6 * sqrt(float(i)))
 		var f := _drop_floor(q) if _drop_ok(q) else Vector3.INF
 		if absf(f.y - at.y) > 0.9:
 			f = at
-		spots.append([f.x, f.y, f.z])
-	p["spots"] = spots
+		th[i]["at"] = [f.x, f.y, f.z]
 
 # ───── НА ЗЕМЛЕ ─────
 
@@ -137,94 +152,126 @@ func _drop_hide(i: int) -> void:
 	_drop_put.remove_at(i)
 
 func _drop_show(p: Dictionary) -> void:
-	if not p.has("spots"):
-		var c := _ground(Vector3(float(p["at"][0]), 0, float(p["at"][2])))
-		p["at"] = [c.x, c.y, c.z]
+	var old := p.has("spots")   # из прежнего сохранения: высота уже верна
+	var th := _drop_bits(p)
+	if th.any(func(t: Dictionary) -> bool: return not t.has("at")):
+		if not old:   # погиб в пещере: высота у входа ещё не известна
+			var c := _ground(Vector3(float(p["at"][0]), 0, float(p["at"][2])))
+			p["at"] = [c.x, c.y, c.z]
 		_drop_spots(p)
-	var at := Vector3(float(p["at"][0]), float(p["at"][1]), float(p["at"][2]))
-	var root := Node3D.new()
-	root.name = "MyThings"
-	root.position = at
-	world_root.add_child(root)
-	var pics: Array = []         # [картинка, модель, какой была вещь]
-	for t: Dictionary in p["things"]:
-		pics.append([_item_tex(t["it"]), _item_icon(t["it"])])
-	for id: String in p["relics"]:
-		if RELICS.has(id):
-			pics.append([_relic_tex(id), _relic_icon(id)])
-	if int(p["gold"]) > 0 or pics.is_empty():
-		pics.push_front([_tex("coin"), _item_icon({"slot": "coin", "icon": "coin"})])
-	for i in mini(pics.size(), DROP_SEEN):
-		var n := _inst("res://scenes/entities/item.tscn") as Node3D
-		n.position = Vector3(float(p["spots"][i][0]), float(p["spots"][i][1]), float(p["spots"][i][2])) - at
-		n.scale = Vector3.ONE * _ltc().mob_size
-		root.add_child(n)
-		_item_look(n.get_node("Sprite") as Sprite3D, pics[i][0], pics[i][1])
-		for s: Node in n.get_children():
-			if s is GeometryInstance3D:
-				(s as GeometryInstance3D).visibility_range_end = DROP_FAR
-	var it := {"kind": "my_things", "pos": at + Vector3(0, 0.5, 0), "node": root, "pile": p}
-	interacts.append(it)
-	_drop_put.append({"pile": p, "node": root, "it": it})
-	if _death().leave_on_map:
-		surf_marks.append({"cell": _cell_of(at), "kind": "my_things", "always": true})
+	for t: Dictionary in th:
+		_drop_node(p, t)
+	if _death().leave_on_map and not th.is_empty():
+		surf_marks.append({"cell": _cell_of(Vector3(float(p["at"][0]), 0, float(p["at"][2]))), "kind": "my_things", "always": true, "pile": p})
 
-# ───── ПОДОБРАТЬ ─────
+# как она выглядит и зовётся
+func _drop_item_of(t: Dictionary) -> Dictionary:
+	match String(t["w"]):
+		"gold": return {"slot": "coin", "icon": "coin", "name": "золото, %d" % int(t["n"])}
+		"torches": return {"slot": "torch", "icon": "torch", "name": "факелы, %d" % int(t["n"])}
+		"litter":
+			var ks: Array = (t["n"] as Dictionary).keys()
+			var it := _mat_item(String(ks[0]))
+			return {"slot": "mat", "icon": "gem", "name": "мешок с мусором"} if it.is_empty() else it.merged({"name": "мешок с мусором"}, true)
+		"wonder": return _make_wonder(String(t["id"]))
+		"relic": return {"slot": "relic", "id": t["id"], "name": RELICS[t["id"]][0]}
+	return t["it"]
+
+func _drop_node(p: Dictionary, t: Dictionary) -> void:
+	var n := _inst("res://scenes/entities/item.tscn") as Node3D
+	n.name = "MyThing"
+	n.position = Vector3(float(t["at"][0]), float(t["at"][1]), float(t["at"][2]))
+	n.scale = Vector3.ONE * _ltc().mob_size
+	world_root.add_child(n)
+	var look := _drop_item_of(t)
+	var relic := String(t["w"]) == "relic"
+	_item_look(n.get_node("Sprite") as Sprite3D, _relic_tex(t["id"]) if relic else _item_tex(look), _relic_icon(t["id"]) if relic else _item_icon(look))
+	for s: Node in n.get_children():
+		if s is GeometryInstance3D:
+			(s as GeometryInstance3D).visibility_range_end = DROP_FAR
+	var it := {"kind": "my_things", "pos": n.position + Vector3(0, 0.5, 0), "node": n, "pile": p, "thing": t}
+	interacts.append(it)
+	_drop_put.append({"pile": p, "thing": t, "node": n, "it": it})
+
+# ───── ПОДОБРАТЬ: ПО ОДНОЙ, КАК ЛЮБУЮ ДОБЫЧУ ─────
 
 func _interact_text(it: Dictionary) -> String:
 	if String(it["kind"]) != "my_things":
 		return super(it)
-	var n := _drop_count(it["pile"])
-	return "[E] " + _death().text_take + ("  ·  %d" % n if n > 0 else "")
+	return "[E] Подобрать: %s" % _iname(_drop_item_of(it["thing"]))
 
 func _interact() -> void:
 	if String(cur_interact.get("kind", "")) != "my_things":
 		super()
 		return
-	_drop_take(cur_interact["pile"])
+	var it := cur_interact
 	cur_interact = {}
+	if not _drop_take(it["pile"], it["thing"]):
+		_say("Инвентарь полон!", 1.5)
 
-# сперва надетое и каждая вещь в свою ячейку, потом остальное куда влезет. Что не влезло, остаётся лежать
-func _drop_take(p: Dictionary) -> void:
-	var had := _drop_count(p)
-	var late: Array = []
-	for t: Dictionary in p["things"]:
-		var it: Dictionary = (t["it"] as Dictionary).duplicate(true)
-		if String(t["w"]) == "eq" and (equip.get(String(t["k"]), {}) as Dictionary).is_empty():
-			equip[String(t["k"])] = it
-		elif String(t["w"]) == "inv" and int(t["k"]) < inv.size() and (inv[int(t["k"])] as Dictionary).is_empty():
-			inv[int(t["k"])] = it
-		else:
-			late.append(t)
-	p["things"] = late.filter(func(t: Dictionary) -> bool: return not _add_to_inv((t["it"] as Dictionary).duplicate(true)))
-	_weapon_sync_all()
-	if not (equip.get("shield", {}) as Dictionary).is_empty():
-		_shield_look(equip["shield"])
-	sv["gold"] = int(sv.get("gold", 0)) + int(p["gold"])
-	torches += int(p["torches"])
-	for k: String in p["litter"]:
-		lit_bag[k] = int(lit_bag.get(k, 0)) + int(p["litter"][k])
-	for id: String in p["wonders"]:
-		wonders[id] = true
-	for id: String in p["relics"]:
-		if RELICS.has(id):
-			_apply_relic(id)
-	p["gold"] = 0
-	p["torches"] = 0
-	p["litter"] = {}
-	p["wonders"] = []
-	p["relics"] = []
-	_recalc()
-	_quest_hud()
-	Audio.play("pickup", player.global_position)
-	var left := _drop_count(p)
-	if left > 0:
-		_say("Рюкзак полон! Осталось лежать: %d" % left, 2.5)
-	else:
+func _update_pickups(delta: float) -> void:
+	super(delta)
+	if _drop_save_t > 0.0:
+		_drop_save_t -= delta
+		if _drop_save_t <= 0.0:
+			_hero_save()
+	var pp := player.global_position
+	for i in range(_drop_put.size() - 1, -1, -1):
+		if i >= _drop_put.size():
+			continue
+		var o: Dictionary = _drop_put[i]
+		var d: Vector3 = pp - ((o["it"] as Dictionary)["pos"] as Vector3)
+		if absf(d.y - 0.4) > 1.7 or Vector2(d.x, d.z).length() > DROP_STEP:
+			o.erase("full")
+			continue
+		if o.has("full") or not CFG.auto_pickup and not String(o["thing"]["w"]) in ["gold", "relic"]:   # золото и реликвии подбираются всегда
+			continue
+		if not _drop_take(o["pile"], o["thing"]):
+			o["full"] = true   # скажет один раз, пока не отойдёт
+			_say("Инвентарь полон!", 1.5)
+
+# вещь встаёт туда, где была, если там свободно: надетая надевается. Нет места — лежит дальше
+func _drop_take(p: Dictionary, t: Dictionary) -> bool:
+	match String(t["w"]):
+		"gold": sv["gold"] = int(sv.get("gold", 0)) + int(t["n"])
+		"torches": torches += int(t["n"])
+		"litter":
+			for k: String in t["n"]:
+				lit_bag[k] = int(lit_bag.get(k, 0)) + int(t["n"][k])
+		"wonder": wonders[String(t["id"])] = true
+		"relic": _apply_relic(String(t["id"]))
+		_:
+			var it: Dictionary = (t["it"] as Dictionary).duplicate(true)
+			var k: Variant = t["k"]
+			if String(t["w"]) == "eq" and (equip.get(String(k), {}) as Dictionary).is_empty():
+				equip[String(k)] = it
+				if String(k) == "shield":
+					_shield_look(it)
+			elif String(t["w"]) == "inv" and int(k) < inv.size() and (inv[int(k)] as Dictionary).is_empty():
+				inv[int(k)] = it
+			elif not _add_to_inv(it):
+				return false
+			_weapon_sync_all()
+	var look := _drop_item_of(t)
+	_popup(player.global_position + Vector3(0, 0.9, 0), "+ " + _iname(look), RARITY_COLORS[int(look.get("rarity", 0))])
+	if CFG.log_pickups:
+		_log("Подобрано: " + _iname(look), RARITY_COLORS[int(look.get("rarity", 0))])
+	Audio.play("gold" if String(t["w"]) == "gold" else "pickup", player.global_position)
+	var th: Array = p["things"]
+	for i in th.size():
+		if is_same(th[i], t):
+			th.remove_at(i)
+			break
+	for i in _drop_put.size():
+		if is_same(_drop_put[i]["thing"], t):
+			_drop_hide(i)
+			break
+	if th.is_empty():
 		for i in range(_drops().size() - 1, -1, -1):
 			if is_same(_drops()[i], p):
 				_drops().remove_at(i)
-	if had > left:
-		_log("Свои вещи снова с тобой: %d" % (had - left), Color(1.0, 0.88, 0.6))
-	_hero_save()
-	_drop_sync()
+		surf_marks = surf_marks.filter(func(m: Dictionary) -> bool: return not m.has("pile") or not is_same(m["pile"], p))
+	_recalc()
+	_quest_hud()
+	_drop_save_t = 1.5
+	return true
