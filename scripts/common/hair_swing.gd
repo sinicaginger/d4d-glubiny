@@ -51,9 +51,49 @@ class Pin extends SkeletonModifier3D:
 	func _process_modification_with_delta(_delta: float) -> void:
 		var sk := get_skeleton()
 		var nod := Vector3.ZERO
-		if head >= 0:
-			nod = sk.get_bone_global_pose(head).origin - sk.get_bone_global_rest(head).origin
-		who.global_transform = Transform3D(Basis.IDENTITY, sk.global_position + sk.global_basis * nod * BOB)
+		if head >= 0:      # от покоя головы, а не от земли: герой стал выше (ползунок «Рост») — для волос это не рывок вверх
+			var at := sk.get_bone_global_rest(head).origin
+			nod = at + (sk.get_bone_global_pose(head).origin - at) * BOB
+		who.global_transform = Transform3D(Basis.IDENTITY, sk.global_position + sk.global_basis * nod)
+
+# последний после симулятора: помнит, как пряди видны, и плавно уводит их от прежней модели к новой
+class Ease extends SkeletonModifier3D:
+	const LONG := 0.6
+	var seen := {}      # кость → поворот на экране
+	var from := {}
+	var t := 0.0
+	var on := false     # помнить нужно только в окне создания
+	func _process_modification_with_delta(delta: float) -> void:
+		var sk := get_skeleton()
+		if not from.is_empty():
+			t += delta
+			var k := smoothstep(0.0, LONG, t)
+			for b: String in from:
+				var i := sk.find_bone(b)
+				if i >= 0:
+					sk.set_bone_pose_rotation(i, (from[b] as Quaternion).slerp(sk.get_bone_pose_rotation(i), k))
+			if k >= 1.0:
+				from = {}
+		if on:
+			for b: String in seen:
+				seen[b] = sk.get_bone_pose_rotation(sk.find_bone(b))
+
+var _ease: Ease
+
+## герой пересобран с другой причёской: общие пряди (и шарф, хвост) продолжают с того же места, ветер — с той же волны
+func take(h: HairSwing) -> void:
+	for k: String in ["_was", "_v", "_air", "_t", "_wind", "_soft", "_open", "_look_t"]:
+		set(k, h.get(k))
+	if h._ease.on:
+		for b: String in _ease.seen:
+			if h._ease.seen.has(b):
+				_ease.from[b] = h._ease.seen[b]
+				_ease.seen[b] = h._ease.seen[b]
+		_ease.on = true
+
+## те же пряди, но голова или тело другого размера
+func refit(body: Dictionary) -> void:
+	_solid(body, _dots())
 
 ## настройку поменяли в пульте
 static func retune(tree: SceneTree) -> void:
@@ -72,8 +112,14 @@ func _make(chains: Array, body: Dictionary) -> void:
 	_sk.add_child(sp)
 	_sp = sp
 	sp.influence = PART
+	# размеры костей меняются ползунками на ходу (VrmHero.change): симулятор по этому сигналу начинал бы волосы заново из покоя
+	for c: Dictionary in _sk.get_signal_connection_list("rest_updated"):
+		if (c["callable"] as Callable).get_object() == sp:
+			_sk.rest_updated.disconnect(c["callable"])
 	global_position = _sk.global_position
-	var dots := PackedVector3Array()
+	_ease = Ease.new()
+	_ease.name = "HairEase"
+	_sk.add_child(_ease)
 	sp.setting_count = chains.size()
 	for i in chains.size():
 		var root := _sk.find_bone(chains[i][0])
@@ -81,7 +127,7 @@ func _make(chains: Array, body: Dictionary) -> void:
 		var n := 0
 		var long := 0.0
 		while root >= 0 and b >= 0 and b != root:
-			dots.append(_sk.get_bone_global_rest(b).origin)
+			_ease.seen[_sk.get_bone_name(b)] = _sk.get_bone_pose_rotation(b)
 			long += _sk.get_bone_rest(b).origin.length()
 			b = _sk.get_bone_parent(b)
 			n += 1
@@ -95,7 +141,23 @@ func _make(chains: Array, body: Dictionary) -> void:
 		sp.set_radius(i, 0.008)
 		var w := TAU * remap(clampf(long, 0.06, 0.6), 0.06, 0.6, 4.0, 2.2)      # короткая прядь дрожит чаще длинной
 		_list.append([w * w * lerpf(long / n, long, 0.35), w * 0.95])
-	_solid(body, dots)
+		_ease.seen[chains[i][0]] = _sk.get_bone_pose_rotation(root)
+	_ends = chains
+	_solid(body, _dots())
+
+var _ends: Array = []
+var _balls := {}      # место → шар
+
+# где в покое висят кости прядей
+func _dots() -> PackedVector3Array:
+	var o := PackedVector3Array()
+	for c: Array in _ends:
+		var root := _sk.find_bone(c[0])
+		var b := _sk.find_bone(c[1])
+		while root >= 0 and b >= 0 and b != root:
+			o.append(_sk.get_bone_global_rest(b).origin)
+			b = _sk.get_bone_parent(b)
+	return o
 
 # голова, шея, плечи и спина, сквозь которые волосы не проходят. Каждый шар — не больше, чем позволяет причёска в покое
 func _solid(body: Dictionary, dots: PackedVector3Array) -> void:
@@ -112,15 +174,20 @@ func _solid(body: Dictionary, dots: PackedVector3Array) -> void:
 		if r < 0.025:
 			continue
 		var k := _sk.global_basis.get_scale().x      # размеры шаров — в метрах мира, а кости уже с размером героя
-		var s: SpringBoneCollision3D
+		var s: SpringBoneCollision3D = _balls.get(c[0])
+		var is_new := s == null
 		if c.size() > 3:
-			s = SpringBoneCollisionCapsule3D.new()
+			if is_new:
+				s = SpringBoneCollisionCapsule3D.new()
 			s.set("radius", r * k)
 			s.set("height", (a.distance_to(b) + r * 2.0) * k)
 		else:
-			s = SpringBoneCollisionSphere3D.new()
+			if is_new:
+				s = SpringBoneCollisionSphere3D.new()
 			s.set("radius", r * k)
-		_sp.add_child(s)
+		if is_new:
+			_balls[c[0]] = s
+			_sp.add_child(s)
 		s.bone = body[c[0]]
 		var inv := _sk.get_bone_global_rest(body[c[0]]).affine_inverse()
 		s.position_offset = inv * ((a + b) * 0.5)
@@ -171,6 +238,7 @@ func _look() -> void:
 	var g := get_tree().current_scene
 	_open = g != null and g.get("surface") == true and not (g.has_method("_indoors") and g.call("_indoors", global_position))
 	_soft = g.get("CFG").char_create_wind if g != null and g.get("scr") == "create" else -1.0
+	_ease.on = _soft >= 0.0
 	if _ground == null:
 		_ground = load("res://config/ground.tres")
 	var d := Vector2.from_angle(deg_to_rad(_ground.wind_turn)) * clampf(_ground.wind, 0.0, 1.0)
