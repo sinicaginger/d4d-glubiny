@@ -361,6 +361,9 @@ func _mount_rider() -> Dictionary:
 func _surf_h(_p: Vector3) -> float:
 	return 0.0  # → 07f_surface.gd
 
+func _surf_raw(_x: float, _z: float) -> float:
+	return 0.0  # → 07f_surface.gd
+
 func _world_begin() -> void:
 	pass  # → 12b_world.gd
 

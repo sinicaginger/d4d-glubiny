@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="LootThingDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/loot_thing_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Сапоги мотылька"
+description = "Тянутся к лампам."
+icon = "lt_motylek"
+kind = 4
+rarity = 2
+places = Array[String](["wilds"])
+mobs = Array[String](["imp"])
+mob_chance = 0.06
+armor = 1
+jump = 0.5
+fall = 0.8
+only_here = true
+weight = 3.0

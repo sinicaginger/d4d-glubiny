@@ -593,6 +593,8 @@ func _bfs(from: Vector2i, maxd: int, toward := false, up := 1.05) -> PackedInt32
 			var nh := fh[ni] if has_fh else 0.0
 			var dh := (ch - nh) if toward else (nh - ch)
 			var ok := dh <= up and dh >= -down
+			if not ok and toward and surface and dh > up:
+				ok = _slope_ok(Vector2i(nx, ny), Vector2i(cx, cy))
 			if not ok and links:
 				ok = _linked(Vector2i(cx, cy), Vector2i(nx, ny))
 			if ok:
@@ -1211,7 +1213,7 @@ func _los(a: Vector3, b: Vector3) -> bool:
 		if lt != FLOOR and lt != CHASM:
 			return false
 		# уступы и перемычки тоже закрывают обзор
-		if p.y < _bottom(c) - 0.25 or p.y > ceil_h[_idx(c.x, c.y)] + 0.1:
+		if p.y < (_surf_raw(p.x, p.z) if surface else _bottom(c)) - 0.25 or p.y > ceil_h[_idx(c.x, c.y)] + 0.1:
 			return false
 	return _phys_clear(a, b)
 
@@ -1291,9 +1293,35 @@ func _free_at_h(p: Vector3, rad: float, from_c: Vector2i, climb: float, drop: fl
 		if c == from_c:
 			continue
 		var dh := _efh(c) - fh
-		if (dh > climb or dh < -drop) and not _linked(from_c, c):
+		if (dh > climb and not _slope_ok(from_c, c) or dh < -drop) and not _linked(from_c, c):
 			return false
 	return true
+
+# НАДМИР: склон между соседними клетками, по которому герой идёт ногами, — не уступ: идут и враги. Высота клетки одна на 2 м,
+# поэтому на косогоре соседняя клетка «выше на метр», и враги упирались в ступеньку, которой на земле нет
+const SLOPE := 1.15              # подъём на метр пути, ~49°
+var _slope_memo := {}            # пара клеток → пологий ли подъём
+
+func _slope_ok(a: Vector2i, b: Vector2i) -> bool:
+	if not surface:
+		return false
+	var key := (_idx(a.x, a.y) << 24) | _idx(b.x, b.y)
+	var was: Variant = _slope_memo.get(key)
+	if was != null:
+		return was
+	var p := _cc(a)
+	var q := _cc(b)
+	var n := 4
+	var most := Vector2(q.x - p.x, q.z - p.z).length() / n * SLOPE
+	var ok := _fh(b) - _fh(a) <= most * n
+	var h := _surf_raw(p.x, p.z)
+	for i in range(1, n + 1):
+		var g := p.lerp(q, float(i) / n)
+		var h2 := _surf_raw(g.x, g.z)
+		ok = ok and h2 - h <= most
+		h = h2
+	_slope_memo[key] = ok
+	return ok
 
 func _slide(p: Vector3, mv: Vector3, rad: float, climb := 99.0, drop := 99.0) -> Vector3:
 	var fc := _cell_of(p)
@@ -1309,6 +1337,8 @@ func _slide(p: Vector3, mv: Vector3, rad: float, climb := 99.0, drop := 99.0) ->
 func _update_flow(delta: float) -> void:
 	flow_t -= delta
 	var pc := _cell_of(player.global_position)
+	if flow_from.x == -999:
+		_slope_memo.clear()   # мир другой или землю меняли
 	if pc != flow_from or flow_t <= 0.0:
 		flow_from = pc
 		flow_t = 0.6
@@ -1336,7 +1366,7 @@ func _path_dir(from: Vector3) -> Vector3:
 			continue
 		if d.x != 0 and d.y != 0 and (absf(_fh(n) - _fh(c)) > 0.01 or absf(_fh(c + Vector2i(d.x, 0)) - _fh(c)) > 0.01 or absf(_fh(c + Vector2i(0, d.y)) - _fh(c)) > 0.01):
 			continue
-		if not _can_step(c, n, 0.7):
+		if not _can_step(c, n, 0.7) and not (_fh(n) > _fh(c) and _slope_ok(c, n)):
 			continue
 		var v := flow[_idx(n.x, n.y)]
 		if v >= 0 and v < bd:

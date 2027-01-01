@@ -1301,7 +1301,12 @@ func _emove(e: Dictionary, pos: Vector3, mv: Vector3) -> Vector3:
 	if bool(e["flying"]):
 		return _slide(pos, mv, float(e["rad"]))
 	var drop := 99.0 if float(e.get("kicked", 0.0)) > 0.0 else 4.6
-	return _slide(pos, mv, float(e["rad"]), _e_climb(e), drop)
+	var np := _slide(pos, mv, float(e["rad"]), _e_climb(e), drop)
+	if np == pos and mv.length_squared() > 0.0000001 and _walk(_cell_of(pos)) and not _free_at_h(pos, float(e["rad"]), _cell_of(pos), _e_climb(e), drop):
+		# боком уже висит над обрывом или в скале: любой шаг был запрещён, и он замирал насовсем. Отходит к середине своей клетки
+		var mid := _cc(_cell_of(pos))
+		return pos.move_toward(Vector3(mid.x, pos.y, mid.z), mv.length())
+	return np
 
 # сколько врагов сейчас «в атаке» рядом с героем (не больше N одновременно — остальные кружат и ждут)
 func _attackers() -> int:
@@ -1626,12 +1631,27 @@ func _update_enemies(delta: float) -> void:
 			if String(e["state"]) != "chase":
 				e["state"] = "chase"
 				e["token"] = false
+				if not e.has("sky"):
+					e["heavy"] = false
+					e["pending_leap"] = false      # сбили замах: иначе следующий обычный замах станет прыжком
+					e["pending_charge"] = false
 			en.global_position = Vector3(pos.x, en.global_position.y, pos.z)
 			_ground_enemy(e, en, en.global_position, delta)
 			continue
 		spr.rotation.z = 0.0
 		if invis and bool(e["aggro"]):
 			e["aggro"] = false
+		if not bool(e["aggro"]) and not e.has("sky") and not String(e["state"]) in ["idle", "chase"]:
+			# потерял героя посреди прыжка или замаха: без этого он так и ходил по воздуху и держал чужую очередь бить
+			e["state"] = "chase"
+			e["lift"] = 0.0
+			e["heavy"] = false
+			e["pending_leap"] = false
+			e["pending_charge"] = false
+			spr.scale = Vector3.ONE
+			spr.modulate = e["base_mod"]
+		if not bool(e["aggro"]):
+			e["token"] = false
 		e["think"] = float(e["think"]) - delta
 		if lab_still or e.has("lab_dummy"):
 			if String(e["state"]) != "chase" and String(e["state"]) != "idle":
@@ -1692,14 +1712,18 @@ func _update_enemies(delta: float) -> void:
 		if push != Vector2.ZERO:
 			e["push"] = Vector2.ZERO
 			var was := pos
+			e["nudged"] = true
 			pos = _emove(e, pos, Vector3(push.x, 0, push.y))
+			e["nudged"] = false
 			# упёрся в камень или обрыв — пусть подвинется сосед
 			e["pin"] = 20 if Vector2(pos.x - was.x, pos.z - was.z).length_squared() < push.length_squared() * 0.25 else maxi(0, int(e.get("pin", 0)) - 1)
 		# и на героя
 		var dp := pos - pp
 		dp.y = 0.0
 		if dp.length() < rad + 0.35 and dp.length() > 0.001 and absf(en.global_position.y - pfeet) < 1.5:
+			e["nudged"] = true
 			pos = _emove(e, pos, dp.normalized() * (rad + 0.35 - dp.length()))
+			e["nudged"] = false
 		en.global_position = Vector3(pos.x, en.global_position.y, pos.z)
 		_ground_enemy(e, en, en.global_position, delta)
 		if e.has("hop"):
@@ -1901,7 +1925,8 @@ func _ground_enemy(e: Dictionary, en: Node3D, pos: Vector3, delta: float) -> voi
 		gy = lerpf(gy, maxf(target, player.global_position.y - 1.2 if bool(e["aggro"]) else target), minf(1.0, delta * 3.0))
 		e["vy"] = 0.0
 	elif target >= gy - 0.05:
-		gy = lerpf(gy, target, minf(1.0, delta * 30.0)) if target - gy < 0.8 else target
+		var up := target - gy
+		gy = lerpf(gy, target, minf(1.0, delta * 30.0)) if up < 0.8 else minf(target, gy + 9.0 * delta) if surface and up < 4.0 else target   # на уступ взбирается, а не возникает наверху
 		e["vy"] = 0.0
 	else:
 		var vy := float(e["vy"]) - CFG.gravity * delta
@@ -2056,8 +2081,8 @@ func _enemy_ai(e: Dictionary, en: Node3D, pos: Vector3, dir: Vector3, dist: floa
 			var b: Vector3 = e["leap_b"]
 			var np2 := a.lerp(b, t)
 			var flat := _emove(e, pos, Vector3(np2.x - pos.x, 0, np2.z - pos.z))
-			e["gy"] = lerpf(a.y, b.y, t) + sin(t * PI) * 1.6
 			pos = flat
+			e["gy"] = maxf(lerpf(a.y, b.y, t) + sin(t * PI) * 1.6, _walk_h(pos) if surface else -INF)
 			en.global_position = Vector3(pos.x, float(e["gy"]) + float(e["y"]), pos.z)
 			if not bool(e.get("hit", false)) and Vector2(pos.x - pp.x, pos.z - pp.z).length() < 1.0 and absf(float(e["gy"]) - pfeet) < 1.2:
 				e["hit"] = true
@@ -2065,7 +2090,8 @@ func _enemy_ai(e: Dictionary, en: Node3D, pos: Vector3, dir: Vector3, dist: floa
 			if t >= 1.0:
 				e["state"] = "recover"
 				e["tt"] = 0.8
-				e["gy"] = _fh(_cell_of(pos))
+				if not surface:
+					e["gy"] = _fh(_cell_of(pos))
 			return
 		_:
 			if e.has("brain") and (e["brain"] as EnemyBrain).think(EnemyHandle.new(self, e), delta):
@@ -2088,7 +2114,7 @@ func _enemy_chase(e: Dictionary, en: Node3D, pos: Vector3, dir: Vector3, dist: f
 		pos = en.global_position
 	var mv := Vector3.ZERO
 	var side := dir.rotated(Vector3.UP, PI * 0.5) * (1.0 if float(e["slot"]) > 0.0 else -1.0)
-	var reachable := absf(dy) < 1.2 or bool(e["flying"])
+	var reachable := absf(dy) < _dy_reach(1.2, dy, dist) or bool(e["flying"])
 	var fleeing := float(e["flee_below"]) > 0.0 and float(e["hp"]) < float(e["max_hp"]) * float(e["flee_below"])
 	if see and dist < maxf(16.0, float(e["shoot_d"]) + 1.0 if ranged else 0.0):
 		if ranged:
@@ -2162,6 +2188,11 @@ func _enemy_chase(e: Dictionary, en: Node3D, pos: Vector3, dir: Vector3, dist: f
 			var pd := _path_dir(pos)
 			if pd != Vector3.ZERO:
 				np = _emove(e, pos, pd * step.length())
+				if (np - pos).length() < step.length() * 0.3:   # боком задевает соседнюю клетку, куда нельзя: сперва к середине своей
+					var mid := _cc(_cell_of(pos)) - pos
+					mid.y = 0.0
+					if mid.length() > 0.05:
+						np = _emove(e, pos, mid.normalized() * minf(step.length(), mid.length()))
 		pos = np
 	en.global_position = Vector3(pos.x, en.global_position.y, pos.z)
 	var can_atk := float(e["cd"]) <= 0.0 and see and not fleeing
@@ -2200,6 +2231,13 @@ func _enemy_chase(e: Dictionary, en: Node3D, pos: Vector3, dir: Vector3, dist: f
 		if bool(e["heavy"]):
 			e["tt"] = float(e["windup"]) * 1.7 * CFG.enemy_windup_mult
 			Audio.play("enemy_windup", (e["node"] as Node3D).global_position)
+
+# насколько выше или ниже достаёт удар: most, а на косогоре — ещё и на сам уклон. Герой на камне или в воздухе — только most
+func _dy_reach(most: float, dy: float, dist: float) -> float:
+	if not surface or absf(dy) < most:
+		return most
+	var pp := player.global_position
+	return maxf(most, minf(dist * SLOPE + 0.3, 2.2)) if pp.y - 0.9 - _walk_h(pp) < 0.4 else most
 
 # рывок в конце замаха: свой у врага (EnemyDef → lunge) или общий
 func _lunge_of(e: Dictionary) -> float:
@@ -2256,7 +2294,7 @@ func _enemy_strike(e: Dictionary, _en: Node3D, pos: Vector3, dir: Vector3, dist:
 		lunge = clampf(dist - float(e["reach"]) * 0.6, 0.0, lg * (1.3 if heavy else 1.0))
 		if lunge > 0.15:
 			e["vel"] = Vector3(dir.x, 0, dir.z).normalized() * sqrt(2.0 * 18.0 * lunge)
-	if dist - lunge < float(e["reach"]) + float(e["hit_extra"]) + (0.4 if heavy else 0.0) and face.dot(dir) > (0.2 if heavy else _ans_cone()) and absf(dy) < 1.4:
+	if dist - lunge < float(e["reach"]) + float(e["hit_extra"]) + (0.4 if heavy else 0.0) and face.dot(dir) > (0.2 if heavy else _ans_cone()) and absf(dy) < _dy_reach(1.4, dy, dist):
 		last_hit_by = String(e["name"])
 		_hurt_player(float(e["dmg"]) * (CFG.heavy_damage if heavy else 1.0), pos, e, not heavy)
 		if ai == "guard" or heavy:

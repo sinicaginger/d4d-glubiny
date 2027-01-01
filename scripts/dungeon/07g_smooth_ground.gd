@@ -234,8 +234,8 @@ func _sg_cells(per_biome: PackedInt32Array) -> ImageTexture:
 	return ImageTexture.create_from_image(Image.create_from_data(MAP_W, MAP_H, false, Image.FORMAT_RGBA8, out))
 
 # одноимённые настройки ground.tres → параметры шейдеров
-const SG_BOTH := ["dry_color", "dry_amount", "dry_size", "spots", "spots_size", "grass_tint", "sand_edge_rough"]
-const SG_LAND := ["sand_own_color", "sand_tint", "grass_mix", "rock_edge_soft", "ground_bumps", "wet", "gloss"]
+const SG_BOTH := ["dry_color", "dry_amount", "dry_size", "spots", "spots_size", "grass_tint", "sand_edge_rough", "sand_edge_size", "sand_edge_soft"]
+const SG_LAND := ["sand_own_color", "sand_tint", "grass_mix", "rock_edge_soft", "ground_bumps", "wet", "wet_height", "gloss"]
 const SG_SAND := ["ripples", "ripple_size", "ripple_waves", "ripple_waves_size", "ripple_turn", "ripple_curve", "ripple_sharp", "ripple_patchy", "ripple_dark", "sand_shade", "sand_top",
 	"sand_spots", "sand_spots_size", "sand_grain", "sand_pic", "glitter", "glitter_size", "sand_sheen", "sand_rim"]
 # то же у снега, в том же порядке: настройки одинаковые
@@ -281,6 +281,7 @@ func _sg_params() -> void:
 	_sg_cl = PackedInt32Array()   # биомы могли лечь иначе
 	_sg_textures()
 	_sg_both("sand_y", wd.water_level + wd.beach_height)
+	m.set_shader_parameter("water_y", wd.water_level)
 	_sg_both("rock_cos", _sr_cos())
 	var far := _sg_far()
 	m.set_shader_parameter("ground_dark", d.ground_dark if far > 0.0 else 0.0)

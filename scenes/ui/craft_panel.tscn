@@ -15,107 +15,22 @@ script = ExtResource("2_script")
 layout_mode = 0
 anchor_right = 1.0
 anchor_bottom = 1.0
-color = Color(0, 0, 0, 0.4)
+color = Color(0, 0, 0, 0.25)
 
-[node name="Center" type="CenterContainer" parent="."]
+[node name="Box" type="PanelContainer" parent="."]
+unique_name_in_owner = true
 layout_mode = 0
-anchor_right = 1.0
-anchor_bottom = 1.0
 
-[node name="Box" type="PanelContainer" parent="Center"]
-custom_minimum_size = Vector2(880, 540)
-layout_mode = 2
-
-[node name="VBox" type="VBoxContainer" parent="Center/Box"]
+[node name="VBox" type="VBoxContainer" parent="Box"]
 layout_mode = 2
 theme_override_constants/separation = 10
 
-[node name="Header" type="Label" parent="Center/Box/VBox"]
+[node name="Head" type="HBoxContainer" parent="Box/VBox"]
 unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 46)
 layout_mode = 2
-theme_type_variation = &"HeaderLabel"
-text = "Котелок"
-horizontal_alignment = 1
 
-[node name="Tabs" type="TabBar" parent="Center/Box/VBox"]
-unique_name_in_owner = true
-layout_mode = 2
-tab_alignment = 1
-
-[node name="Split" type="HBoxContainer" parent="Center/Box/VBox"]
-layout_mode = 2
-size_flags_vertical = 3
-theme_override_constants/separation = 16
-
-[node name="List" type="ItemList" parent="Center/Box/VBox/Split"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(340, 0)
-layout_mode = 2
-auto_height = false
-texture_filter = 1
-fixed_icon_size = Vector2i(40, 40)
-
-[node name="Detail" type="VBoxContainer" parent="Center/Box/VBox/Split"]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 8
-
-[node name="Title" type="Label" parent="Center/Box/VBox/Split/Detail"]
-unique_name_in_owner = true
-layout_mode = 2
-autowrap_mode = 3
-
-[node name="Desc" type="Label" parent="Center/Box/VBox/Split/Detail"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_type_variation = &"SmallLabel"
-autowrap_mode = 3
-
-[node name="Needs" type="VBoxContainer" parent="Center/Box/VBox/Split/Detail"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_constants/separation = 6
-
-[node name="Effect" type="Label" parent="Center/Box/VBox/Split/Detail"]
+[node name="Body" type="VBoxContainer" parent="Box/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 3
-theme_override_colors/font_color = Color(1, 0.88, 0.62, 1)
-autowrap_mode = 3
-
-[node name="Note" type="Label" parent="Center/Box/VBox/Split/Detail"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_colors/font_color = Color(0.75, 1, 0.75, 1)
-autowrap_mode = 3
-
-[node name="Buttons" type="HBoxContainer" parent="Center/Box/VBox/Split/Detail"]
-layout_mode = 2
-theme_override_constants/separation = 8
-
-[node name="Make" type="Button" parent="Center/Box/VBox/Split/Detail/Buttons"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(150, 40)
-layout_mode = 2
-text = "Приготовить"
-
-[node name="Now" type="Button" parent="Center/Box/VBox/Split/Detail/Buttons"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(190, 40)
-layout_mode = 2
-text = "Приготовить и съесть"
-
-[node name="Bottom" type="HBoxContainer" parent="Center/Box/VBox"]
-layout_mode = 2
-
-[node name="Info" type="Label" parent="Center/Box/VBox/Bottom"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 3
-theme_type_variation = &"SmallLabel"
-
-[node name="Close" type="Button" parent="Center/Box/VBox/Bottom"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(120, 40)
-layout_mode = 2
-text = "Закрыть (E)"

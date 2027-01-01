@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="GuideTipDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/guide_tip_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+moment = 13
+times = 1
+gap = 0.0
+topic = "Силы"
+title = "Нет сил"
+note = "Бодрость тратится сама, на бегу быстрее. Сидя её можно вернуть чуть больше чем до половины, у огня втрое скорее. Дальше только сон."
+pics = PackedStringArray("do_sit", "campfire", "tent")
+state = "Нет сил"

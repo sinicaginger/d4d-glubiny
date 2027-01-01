@@ -583,11 +583,8 @@ func _ask_bolt(f: Dictionary, from: Vector3, to: Vector3) -> void:
 	Audio.play("friend_zap", to, 0.0, randf_range(0.7, 0.95))
 	shake = maxf(shake, 0.14)
 
-# ПРЫЖОК МОЛНИЕЙ: миг — и ты впереди
-func _ask_blink(f: Dictionary) -> bool:
-	var a := player.global_position
-	var dir := _look_flat()
-	var far := _ask_far(f)
+# докуда можно перескочить по земле: мимо врагов, но не сквозь стены и не на скалу. INF — некуда
+func _blink_to(a: Vector3, dir: Vector3, far: float) -> Vector3:
 	var last := Vector3.INF
 	var prev := a
 	var r := 0.5
@@ -605,6 +602,13 @@ func _ask_blink(f: Dictionary) -> bool:
 		if not wet and _walk(c):
 			last = q
 		r += 0.5
+	return last
+
+# ПРЫЖОК МОЛНИЕЙ: миг — и ты впереди
+func _ask_blink(f: Dictionary) -> bool:
+	var a := player.global_position
+	var dir := _look_flat()
+	var last := _blink_to(a, dir, _ask_far(f))
 	if last == Vector3.INF or Vector2(last.x - a.x, last.z - a.z).length() < 2.0:
 		return false
 	var glow := (f["def"] as CreatureDef).glow.lerp(Color.WHITE, 0.4)
