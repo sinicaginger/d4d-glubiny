@@ -299,7 +299,9 @@ func _loco(q: Array[Quaternion]) -> Vector3:
 		rh.y = minf(rh.y, 0.0)      # ныряет низко, а не летит рыбкой
 		return ry * rh
 	if _state != "run":
-		return lib.sample("idle", _t, q)
+		var ih := lib.sample("idle", _t, q)
+		_closed(q)
+		return ih
 	# шаг, бег, быстрый бег — в одной фазе; скорость шага такая, чтобы ступня не ехала
 	var g := ["walk", "jog", "sprint"]
 	var sp := []
@@ -333,6 +335,56 @@ func _loco(q: Array[Quaternion]) -> Vector3:
 		rig.steps += 1
 		rig.step_at = rig.global_position
 	return a.lerp(b, w)
+
+# ───── закрытая стойка тёмной расы ─────
+
+# куда смотрят плечо (u) и предплечье (f) от груди, кручение кисти (t), °; L — левая рука, она сверху
+const CROSS := {"uL": Vector3(0.12, -0.90, 0.40), "fL": Vector3(-0.93, 0.20, 0.34), "tL": -85.0, "uR": Vector3(-0.14, -0.93, 0.32), "fR": Vector3(0.95, 0.06, 0.16), "tR": 85.0}
+const HOLD := {"uL": Vector3(0.14, -0.98, 0.04), "fL": Vector3(0.02, -0.99, 0.12), "tL": 0.0, "uR": Vector3(-0.08, -0.88, 0.46), "fR": Vector3(0.93, 0.10, 0.20), "tR": 85.0}      # держит другую руку
+var closed := 0.0            # насколько стоит закрыто
+var _held_form := false      # какая из двух поз
+
+func dark() -> bool:
+	var d: HeroLookDef = rig.get_meta("look") if rig.has_meta("look") else null
+	return d != null and d.mk_race == 1 and VrmHero.pick(d) == HeroMaker.NAME
+
+# руки свободны и ничего не происходит
+func _idle_hands() -> bool:
+	if _state != "idle" or _t < conf().dark_wait or not _sw.is_empty() or armed > 0.0 or rig.strike.charge > 0.0:
+		return false
+	if rig.hold_k > 0.0 or rig.guard > 0.001 or rig.aim > 0.001 or rig.sneak > 0.001 or rig.uphill > 0.2 or rig.skid > 0.001:
+		return false
+	for c in rig.skel.get_children():
+		if c is BoneAttachment3D and String((c as BoneAttachment3D).bone_name).begins_with("hand"):
+			for m in c.find_children("*", "VisualInstance3D", true, false):
+				if (m as Node3D).is_visible_in_tree():
+					return false
+	return true
+
+func _closed(q: Array[Quaternion]) -> void:
+	if not conf().dark_stance or not dark():
+		closed = 0.0
+		return
+	var go := _idle_hands()
+	if go and closed <= 0.0:
+		_held_form = (rig.get_meta("look") as HeroLookDef).mk_sex == 0 and randf() < 0.4
+	closed = move_toward(closed, 1.0 if go else 0.0, _dt / (0.7 if go else 0.25))
+	# голова опущена всегда, когда стоит: смотрит исподлобья
+	q[4] = q[4] * Quaternion(Vector3.RIGHT, deg_to_rad(4.0))
+	q[5] = q[5] * Quaternion(Vector3.RIGHT, deg_to_rad(6.0))
+	if closed <= 0.0:
+		return
+	var p := HOLD if _held_form else CROSS
+	var g := q[0] * q[1] * q[2] * q[3]
+	for s in 2:
+		var o := 7 + s * 4
+		var w := smoothstep(0.12 * s, 0.88 + 0.12 * s, closed)
+		var n: String = ["L", "R"][s]
+		var up := g * Quaternion(Vector3.DOWN, (p["u" + n] as Vector3).normalized()) * _down[o].get_rotation_quaternion().inverse()
+		var fo := g * Quaternion(Vector3.DOWN, (p["f" + n] as Vector3).normalized()) * Quaternion(Vector3.UP, deg_to_rad(p["t" + n])) * _down[o + 1].get_rotation_quaternion().inverse()
+		q[o] = q[o].slerp((g * q[o - 1]).inverse() * up, w)
+		q[o + 1] = q[o + 1].slerp(up.inverse() * fo, w)
+		q[o + 2] = q[o + 2].slerp(Quaternion.IDENTITY, w)
 
 var _reach := 1.0
 var _yaw := 0.0
@@ -450,6 +502,13 @@ func _write() -> void:
 		var ax := (an - th).normalized()
 		var b := (kn - th) - ax * (kn - th).dot(ax)
 		pole[s] = b.normalized() if b.length() > 0.015 else glob[o] * Vector3.BACK
+	if _state != "idle" or not _sw.is_empty():
+		closed = 0.0
+	if closed > 0.0:      # ноги ближе
+		for s in 2:
+			tg[s] = (tg[s] as Vector3) * Vector3(lerpf(1.0, 0.62, closed), 1, 1)
+	if VrmHero.on(sk):
+		(sk.get_node("VrmHero") as VrmHero).relax(0.5 * closed)
 	var drop := _plant(tg, sc)
 	_low = lerpf(_low, drop, 1.0 - exp(-_dt * 14.0))
 	hip.y -= _low

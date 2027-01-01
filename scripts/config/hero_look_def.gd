@@ -26,6 +26,7 @@ extends Resource
 
 ## СВОЙ ГЕРОЙ ИЗ ЧАСТЕЙ (scripts/common/hero_maker.gd, части — models/hero_maker). Выбирается в окне создания, здесь — с чего оно начинает
 @export_group("Свой герой", "mk_")
+@export_enum("Светлые", "Тёмные") var mk_race := 0           ## раса: у тёмных своя стойка (config/hero_motion.tres), краски и глаза расы ставит окно создания — HeroMaker.RACES
 @export_enum("Девушка", "Парень") var mk_sex := 0
 @export_range(0.9, 1.1, 0.005) var mk_height := 1.0       ## рост (1 — как у готовых героев)
 @export_range(-1.0, 1.0, 0.05) var mk_build := 0.0        ## телосложение: тоньше / крепче

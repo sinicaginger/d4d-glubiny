@@ -321,6 +321,7 @@ func _build(sk: Skeleton3D, src: Dictionary, worn := [], file := "") -> void:
 	for q: String in ["left", "right"]:
 		if at.call(q + "Hand") >= 0:
 			_hands[q] = at.call(q + "Hand")
+	_names = bones
 	_fingers(bones, turn)
 	_tubes(bones)
 	for q: Array in src["springs"]:
@@ -348,6 +349,21 @@ func grip(on_: bool, r := 0.0) -> void:
 	_curl = c
 	for i: int in _fist:
 		_my.set_bone_pose_rotation(i, (_fist[i] as Quaternion).slerp(_open[i], c) if on_ else _open[i])
+
+## свободные пальцы согнуты сильнее: 0 — как обычно, 1 — почти обхватили (руки скрещены)
+var _soft := 0.0
+func relax(k: float) -> void:
+	k = snappedf(k, 0.02)
+	if k == _soft:
+		return
+	_soft = k
+	if _full.is_empty():
+		_full = _bend(_names, _my.transform.basis.orthonormalized(), ["left", "right"], true)
+	for i: int in _open:
+		if not (_held and _fist.has(i)):
+			_my.set_bone_pose_rotation(i, (_open[i] as Quaternion).slerp(_full[i], k))
+var _full := {}
+var _names := {}
 
 # где в сжатом кулаке ручка: посередине между косточками и кончиками среднего и безымянного пальцев
 func _tubes(bones: Dictionary) -> void:

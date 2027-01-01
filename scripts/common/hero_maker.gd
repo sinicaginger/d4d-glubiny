@@ -9,6 +9,12 @@ extends RefCounted
 const DIR := "res://models/hero_maker/"
 const NAME := "Свой герой"          ## так он зовётся в списке героев (HeroLookDef.doll, config/anime.tres → hero)
 
+## что меняет раса (поле mk_race): ушки, глаза, кожа и краски. Остальное — причёска, одежда, рост — остаётся своим
+const RACES := [
+	{"mk_race": 0, "mk_ears": 4},
+	{"mk_race": 1, "mk_ears": 5, "mk_eye_shape": 6, "mk_brow": 5, "mk_iris": 4, "mk_smile": -0.35, "mk_face": -0.7, "mk_skin": Color("8d93bd"), "mk_eyes": Color("e0324a"), "mk_hair": Color("e6e8f4"),
+		"mk_cloth": Color("33204a"), "mk_cloth2": Color("6d6f8c"), "mk_low": Color("1e1a28"), "mk_legs": Color("1d1826"), "mk_leather": Color("33293a"), "mk_scarf": Color("5a2140")}]
+
 const FRONT := ["soft", "wild", "tails", "bob", "round", "long"]                 # чёлки: файл hair_<имя>, сетка front
 const BACK := ["bob", "round", "soft", "wild", "tails", "long"]                  # затылок: сетка back
 const EXTRA := ["", "tails", "long", "round"]                                    # добавка: сетка extra
@@ -620,7 +626,7 @@ static func _paint(mats: Dictionary, d: HeroLookDef) -> void:
 				if not m.has_meta("blush"):
 					m.set_meta("blush", m.get_shader_parameter("tex"))
 				var t: Texture2D = m.get_meta("blush")
-				if d.mk_skin.b > d.mk_skin.r:
+				if d.mk_race == 1 or d.mk_skin.b > d.mk_skin.r:
 					t = _pale(t)
 				m.set_shader_parameter("tex", t)
 				m.set_shader_parameter("shade_tex", t)
