@@ -185,6 +185,8 @@ func _dom_veil(n: Node3D, how: int) -> void:
 func _crown_tick(delta: float) -> void:
 	super(delta)
 	if _dom_all.is_empty() or not _hk_on():
+		if AnimeBuild.on():            # тем же покрытием рисуются забор, лавка, находки (AnimeBuild)
+			HomeLook.night(float(_is_night()), AnimeBody.conf().look, _domd().lamp_color)
 		return
 	# окна разгораются вместе с фонарями внутри
 	var d := _domd()

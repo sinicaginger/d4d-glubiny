@@ -47,6 +47,10 @@ func build(radius: float, cube: float, length: float, color: Color, glow_color: 
 	_petals.clear()
 	_length = length
 	_rise = radius * 0.34
+	if AnimeBuild.on():
+		_smooth(radius, color, glow_color, glow)
+		pose(1.0)
+		return
 	var mat := _material(glow)
 	var lamp := Color(glow_color, 0.5)
 	# номера цветов кубиков купола
@@ -185,3 +189,101 @@ func pose(k: float) -> void:
 		var a := TAU * float(i) / float(SIDES)
 		var turn := Basis(Vector3.UP, a)
 		_petals[i].basis = turn * Basis(Vector3.RIGHT, (1.0 - fan) * 1.2) * Basis.from_scale(Vector3(lerpf(0.25, 1.0, fan), 1.0, 1.0)) * turn.inverse()
+
+# ───── АНИМЕ-ВИД (галочка things в config/anime.tres) ─────
+
+const GOLD := Color(0.93, 0.73, 0.36)
+const STEEL := Color(0.80, 0.83, 0.90)
+
+# тканевый купол: клинья двух тонов провисают между золотыми спицами, край волной, светящаяся лента. Петли те же, что у кубиков
+func _smooth(R: float, color: Color, glow_color: Color, glow: float) -> void:
+	var mat := AnimePlant.mat().duplicate() as ShaderMaterial
+	mat.set_shader_parameter("glow", glow * 0.8)
+	_head = Node3D.new()
+	_head.name = "Head"
+	add_child(_head)
+	var step := TAU / float(SIDES)
+	var far := R * 1.05
+	var at := func(ro: float, f: float, up: float) -> Vector3:       # f: −1…1 поперёк клина
+		var mid := cos(f * PI * 0.5)
+		var r := maxf(HUB * 0.6, ro * far * (1.0 - 0.075 * mid * ro * ro))
+		return Vector3(sin(f * step * 0.5) * r, _rise * (1.0 - pow(ro, 1.7)) - R * 0.035 * mid * sin(PI * minf(ro * 0.9, 1.0)) + up, cos(f * step * 0.5) * r)
+	for i in SIDES:
+		var p := AnimePlant.new()
+		var col := color if i % 2 == 0 else color.lerp(Color.WHITE, 0.5)
+		var light := Color.WHITE.lerp(color, 0.12)
+		for side: float in [1.0, -1.0]:                              # лицо и подкладка
+			var q := p.v.size()
+			for a in 13:
+				var ro := float(a) / 12.0
+				for b in 9:
+					var f := float(b) / 4.0 - 1.0
+					var o: Vector3 = at.call(ro, f, 0.0 if side > 0.0 else -0.012)
+					var du: Vector3 = at.call(ro + 0.03, f, 0.0) - at.call(maxf(ro - 0.03, 0.0), f, 0.0)
+					var dv: Vector3 = at.call(ro, f + 0.05, 0.0) - at.call(ro, f - 0.05, 0.0)
+					var nn := dv.cross(du).normalized()
+					if nn.y < 0.0:
+						nn = -nn
+					var c := col if side > 0.0 else col.darkened(0.12)
+					p._put(o, nn * side, c.darkened(0.1 * (1.0 - ro)), 0.0, Vector2(0, 0.6))
+					if a > 0 and b > 0:
+						var k := q + a * 9 + b
+						p.ix.append_array([k - 10, k - 9, k, k - 10, k, k - 1] if side > 0.0 else [k - 10, k, k - 9, k - 10, k - 1, k])
+		var line := func(ro: float, up: float, f0: float, f1: float) -> PackedVector3Array:
+			var out := PackedVector3Array()
+			for b in 9:
+				out.append(at.call(ro, lerpf(f0, f1, float(b) / 8.0), up))
+			return out
+		p._stem(line.call(1.0, -0.004, -1.0, 1.0), R * 0.013, light, 0.0)          # кайма
+		p.kind = AnimePlant.PETAL                                               # светящаяся лента
+		p.shine = 1.0
+		for up: float in [0.006, -0.018]:
+			p._sheet(line.call(0.74, up, -0.86, 0.86), Vector3(0, -0.45, 1).normalized(), PackedFloat32Array([0.4, 1, 1, 1, 1, 1, 1, 1, 0.4].map(func(e: float) -> float: return e * R * 0.014)), glow_color, glow_color, 0.0, 0.0, 0.0)
+		p.kind = AnimePlant.BODY
+		p.shine = 0.0
+		var rib := PackedVector3Array()
+		for a in 9:
+			rib.append(at.call(float(a) / 8.0, 1.0, 0.006))
+		p._stem(rib, R * 0.012, GOLD, 0.0)
+		var tip: Vector3 = at.call(1.0, 1.0, 0.0)
+		p._ball(tip, R * 0.024, GOLD, 0.0)
+		p._stem(PackedVector3Array([Vector3(0, _rise - 0.34, HUB * 0.5), at.call(0.5, 0.0, -0.02)]), 0.008, STEEL, 0.0)     # распорка
+		var hinge := Node3D.new()
+		hinge.name = "Petal%d" % i
+		var turn := Basis(Vector3.UP, float(i) * step)
+		hinge.position = turn * Vector3(0, _rise, HUB)
+		_head.add_child(hinge)
+		var mi := MeshInstance3D.new()
+		mi.mesh = p.done()
+		mi.material_override = mat
+		mi.transform = Transform3D(turn, -hinge.position)
+		hinge.add_child(mi)
+		_petals.append(hinge)
+	var hub := AnimePlant.new()
+	hub._lathe(Vector3(0, _rise, 0), Vector3.UP, [Vector2(0.0, -0.05), Vector2(HUB * 0.8, -0.05), Vector2(HUB * 0.85, 0.0), Vector2(HUB * 0.72, 0.035), Vector2(0.035, 0.055), Vector2(0.03, 0.09), Vector2(0.045, 0.115), Vector2(0.03, 0.15), Vector2(0.008, 0.25), Vector2(0.0, 0.26)], [GOLD.darkened(0.2), GOLD, GOLD, GOLD.lightened(0.15)], 20, 0.0)
+	hub._lathe(Vector3(0, _rise - 0.36, 0), Vector3.UP, [Vector2(0.0, 0.0), Vector2(0.05, 0.0), Vector2(0.055, 0.03), Vector2(0.05, 0.06), Vector2(0.0, 0.06)], [STEEL], 14, 0.0)
+	_head.add_child(_part(hub, mat))
+	var wood := Color(0.56, 0.35, 0.22)
+	var grip := AnimePlant.new()
+	grip._lathe(Vector3.ZERO, Vector3.UP, [Vector2(0.024, -0.16), Vector2(0.034, -0.12), Vector2(0.034, 0.1), Vector2(0.028, 0.14)], [wood.darkened(0.15), wood, wood, wood.lightened(0.1)], 14, 0.0)
+	grip._lathe(Vector3(0, 0.15, 0), Vector3.UP, [Vector2(0.02, -0.02), Vector2(0.043, -0.012), Vector2(0.046, 0.0), Vector2(0.043, 0.014), Vector2(0.02, 0.03)], [GOLD], 16, 0.0)
+	var bend := PackedVector3Array()                                            # крючок ручки
+	for i in 11:
+		var a := PI * float(i) / 10.0
+		bend.append(Vector3(0.055 * (1.0 - cos(a)), -0.15 - 0.065 * sin(a), 0))
+	grip._stem(bend, 0.028, wood, 0.0)
+	grip._ball(bend[-1], 0.021, GOLD, 0.0)
+	add_child(_part(grip, mat))
+	var rod := AnimePlant.new()
+	var top := _length + _rise
+	rod._lathe(Vector3.ZERO, Vector3.UP, [Vector2(0.018, 0.16), Vector2(0.018, _length * 0.54)], [STEEL.darkened(0.1), STEEL], 12, 0.0)
+	rod._lathe(Vector3(0, _length * 0.55, 0), Vector3.UP, [Vector2(0.018, -0.03), Vector2(0.027, -0.02), Vector2(0.027, 0.02), Vector2(0.014, 0.03)], [GOLD], 12, 0.0)
+	rod._lathe(Vector3.ZERO, Vector3.UP, [Vector2(0.013, _length * 0.56), Vector2(0.013, top)], [STEEL], 10, 0.0)
+	_rod = _part(rod, mat)
+	add_child(_rod)
+
+func _part(p: AnimePlant, mat: Material) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = p.done()
+	mi.material_override = mat
+	return mi

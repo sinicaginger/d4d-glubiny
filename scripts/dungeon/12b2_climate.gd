@@ -409,7 +409,7 @@ func _climate_air_tick(delta: float) -> void:
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		m.vertex_color_use_as_albedo = true
-		var bx := BoxMesh.new()
+		var bx := AnimeBuild.dot(1.0)
 		bx.material = m
 		_air.draw_pass_1 = bx
 		world_root.add_child(_air)
@@ -423,7 +423,7 @@ func _climate_air_tick(delta: float) -> void:
 	pm2.emission_box_extents = Vector3(box * 0.5, box * 0.35, box * 0.5)
 	# ночью тусклее: кубики не освещаются сценой
 	pm2.color = _air_b.air_color.darkened(0.6 if _is_night() else 0.0)
-	(_air.draw_pass_1 as BoxMesh).size = Vector3.ONE * _air_b.air_size
+	AnimeBuild.dot_size(_air.draw_pass_1, _air_b.air_size)
 	_air.amount_ratio = _air_k
 	_air.emitting = true
 	# середина облака кубиков чуть против ветра — за свою жизнь они пролетают мимо камеры

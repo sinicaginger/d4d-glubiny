@@ -163,7 +163,7 @@ func _log_show(l: Dictionary) -> void:
 	var cols := LogMesh.cols(l["col"], d.cut, l["grass"])
 	var nm := "%d %s %s" % [k, l["col"], l["grass"]]
 	if not _log_forms.has(nm):
-		_log_forms[nm] = LogMesh.build(k, d.size, d.moss).mesh(cols, _own_mat(), 0.14, false)
+		_log_forms[nm] = LogMesh.smooth(k, d.size, d.moss, cols) if AnimeBuild.on() else LogMesh.build(k, d.size, d.moss).mesh(cols, _own_mat(), 0.14, false)
 	_mng_mesh(nd, _log_forms[nm], true).visibility_range_end = LOG_SEE
 	for q: Vector2i in l["cells"]:
 		if not surf_props.has(q):
@@ -271,7 +271,8 @@ func _log_split(l: Dictionary, away: Vector3) -> void:
 	var d := _logd()
 	var nm := "chunk %s" % l["col"]
 	if not _log_forms.has(nm):
-		_log_forms[nm] = LogMesh.chunk_mesh(d.size, LogMesh.cols(l["col"], d.cut, l["grass"]), _own_mat())
+		var cols := LogMesh.cols(l["col"], d.cut, l["grass"])
+		_log_forms[nm] = LogMesh.chunk_smooth(d.size, cols) if AnimeBuild.on() else LogMesh.chunk_mesh(d.size, cols, _own_mat())
 	var dir: Vector3 = l["dir"]
 	var side := dir.cross(Vector3.UP).normalized()
 	for i in 4:

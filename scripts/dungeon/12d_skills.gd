@@ -436,8 +436,7 @@ func _area_tick(a: Dictionary, delta: float) -> void:
 	_skill_ring_hit(c + Vector3(0, 0.9, 0), rad, f, float(f["push"]))
 	var col := _skill_col(f, Color(0.95, 0.9, 0.7))
 	_skill_ring_fx(c + Vector3(0, 0.4, 0), rad, col, 8)
-	var bm := BoxMesh.new()
-	bm.size = Vector3(0.06, 0.8, 0.06) if sd.arrows else Vector3(0.22, 0.22, 0.22)
+	var bm: Mesh = AnimeBuild.dot(0.22) if not sd.arrows else AnimeBuild.small(Vector3(0.06, 0.8, 0.06))
 	var mat := _mat(col, 0.8)
 	for k in 10:
 		var m := MeshInstance3D.new()

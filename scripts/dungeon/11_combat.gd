@@ -516,7 +516,24 @@ func _drop_gold(pos: Vector3, amount: int) -> void:
 	var gs := root.get_node_or_null("Sprite") as Sprite3D
 	if gs != null and gs.texture == null:
 		gs.texture = _tex("coin")
-	pickups.append({"node": root, "kind": "gold", "amount": amount, "t": 0.4, "spr": gs, "sy": gs.position.y if gs else 0.3})
+	var coin: Node3D = gs
+	if gs != null and AnimeBuild.on():       # монета моделью: стоит на ребре и крутится (_update_pickups)
+		coin = _gold_look()
+		coin.position = gs.position
+		coin.rotation.y = randf() * TAU
+		root.add_child(coin)
+		gs.queue_free()
+		root.set_meta("spin", coin)
+	pickups.append({"node": root, "kind": "gold", "amount": amount, "t": 0.4, "spr": coin, "sy": coin.position.y if coin else 0.3})
+
+# монета на земле — та же модель, что у иконки
+func _gold_look() -> Node3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = (AnimeGear._file("coin")["nodes"] as Dictionary).values()[0]
+	mi.material_override = AnimeGear.material("coin")
+	mi.scale = Vector3.ONE * GOLD_BIG
+	mi.visibility_range_end = 70.0
+	return mi
 
 func _drop_relic(pos: Vector3, rid: String) -> void:
 	if not CFG.relics_enabled:
@@ -603,6 +620,8 @@ func _update_pickups(delta: float) -> void:
 		var kind: String = pk["kind"]
 		pk["t"] = maxf(0.0, float(pk["t"]) - delta)
 		if pk.has("spr"):
+			if kind == "gold" and n.has_meta("spin"):
+				(pk["spr"] as Node3D).rotation.y += delta * 2.6
 			(pk["spr"] as Node3D).position.y = float(pk.get("sy", 0.6 if kind == "relic" else 0.35)) + sin(_ts * 3.0 + float(i)) * 0.06
 		var d := pp - n.global_position
 		var vdy := absf(d.y - 0.9)
@@ -661,6 +680,7 @@ func _add_to_inv_check(it: Dictionary) -> bool:
 
 # вещей в большом мире тысячи, а нужны те, что рядом: списки обновляются четыре раза в секунду, при телепорте
 # и как только вещь появилась или пропала
+const GOLD_BIG := 3.4          # монета на земле крупнее настоящей: её видно в траве
 const NEAR_IT := 14.0
 var _near_it: Array[Dictionary] = []    # до них можно дойти за четверть секунды
 var _near_map: Array[Dictionary] = []   # то, что влезает в мини-карту

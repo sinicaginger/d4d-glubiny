@@ -453,10 +453,25 @@ def relic_chaos():
         P_ = {1: [(0, 0)], 2: [(-1, -1), (1, 1)], 3: [(-1, -1), (0, 0), (1, 1)], 4: [(-1, -1), (1, 1), (1, -1), (-1, 1)], 5: [(-1, -1), (1, 1), (1, -1), (-1, 1), (0, 0)], 6: [(-1, -1), (1, 1), (1, -1), (-1, 1), (-1, 0), (1, 0)]}[n]
         D[sd] = k.tile("dc%d" % i, .1, .1, (lambda P_, c: lambda w, h, p: (lambda t: (t.over(np.minimum(rgb(c) * 1.4 + .12, 1), .6 * st(.55, .7, (t.W - t.u + t.H - t.v) / 200)), [t.over(np.ones(3), 1 - st(8.5, 9.4, np.hypot(t.u - 50 - x * 26, t.v - 50 - y * 26))) for x, y in P_], t.m.__setitem__((..., 0), .9), t.out())[-1])(T(w, h, p, rgb(c))))(P_, c))
     box(k, (0, 0, 0), (.10, .10, .10), D["+z"], .014, None, D); g = gl(k, "f07aff", "ffffff"); [spike(k, p, d, .016, .005, g, n=4) for p in ((-.070, .062, .03), (.074, .040, .03), (.066, -.058, .04)) for d in ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0))]; end(k)
-def coinp(c="f2be3c", clover=False):
-    def f(w, h, p): t = T(w, h, p, rgb(c)); r = np.hypot(t.u - t.W / 2, t.v - t.H / 2) / t.W * 2; a = np.arctan2(t.v - t.H / 2, t.u - t.W / 2); t.mul(1.12 - .22 * t.v / t.H); d = np.abs(r - .80); t.over(rgb("a86a14"), 1 - st(.012, .03, d)); t.over(rgb("fff2b8"), 1 - st(.01, .025, np.abs(r - .84))); s_ = r / (.34 + .22 * np.abs(np.cos(a * 2.5 + pi / 4)) ** 1.6); t.over(rgb("a86a14"), 1 - st(1.05, 1.12, s_)); t.over(rgb("ffdf7a"), 1 - st(.92, .98, s_)); t.over(np.ones(3), .8 * (1 - st(.02, .06, np.abs(t.u + t.v - t.W * .62) / t.W)) * (1 - st(.7, .76, r))); t.m[..., 0] = .9; t.m[..., 1] = .35; return t.out()
+# Монета: толстый литой ободок, тёмно-янтарное поле с точками по кругу и выпуклая гранёная звезда-искра с обеих сторон
+def coinp():
+    def f(w, h, p):
+        t = T(w, h, p, rgb("e08a1c")); x, y = t.u / t.W * 2 - 1, t.v / t.H * 2 - 1; r = np.hypot(x, y); a = np.arctan2(y, x)
+        t.over(rgb("f6b436"), 1 - st(.10, .80, r)); t.over(rgb("a8520e"), st(.80, .86, r))
+        b = np.hypot((r - .69) * 1.0, ((a / TW * 16) % 1 - .5) * TW * .69 / 16); t.over(rgb("a8520e"), 1 - st(.040, .052, np.hypot(b, 0) - .006)); t.over(rgb("ffe9a0"), 1 - st(.026, .036, b))
+        t.m[..., 0] = .55; t.m[..., 1] = .15; return t.out()
     return f
-def coinm(k, c=(0, 0, 0), r=.060, th=.014, ax=(0, 0, 1)): t = k.tile("cn", .13, .13, coinp()); disc(k, c, r, th, t, "gold", 44, ax, .002); [tor(k, V(*c) + V(*ax) * s * th * .42, r - .004, .0042, "gold", ax, 44) for s in (1, -1)]
+def starm(k, z, s, R, r2, h, n=4, tl="stl", td="std"):      # гранёная звезда-искра: n лучей, r2 — где сходятся, грани светлая и тёмная
+    P_ = [(R if i % 2 == 0 else r2) * np.array([np.sin(i * pi / n), np.cos(i * pi / n)]) for i in range(n * 2)]
+    for i in range(n * 2):
+        a, b = P_[i], P_[(i + 1) % (n * 2)]; k.grid(B, np.array([[(0, 0, z + s * h), (0, 0, z + s * h)], [(*a, z), (*b, z)]]), tl if i % 2 == 0 else td, (0, 0, z - s))
+def coinm(k, c=(0, 0, 0), r=.060, th=.014, ax=(0, 0, 1)):
+    s0 = len(k.parts); m = r / .060; f = k.tile("cn", .11, .11, coinp()); k.tile("stl", .03, .03, fab("fff0a6", "rubber")); k.tile("std", .03, .03, fab("ffc63a", "rubber")); k.tile("rimg", .05, .03, fab("ffd04a", "rubber")); k.tile("rimd", .05, .03, fab("c8761a", "rubber"))
+    for s in (1, -1):
+        top(k, (0, 0, 0), .0505, f, s * .0042, (0, 0, 1), 40); starm(k, s * .0042, s, .0385, .0165, .0062)
+        lathe(k, [(s * .0042, .0495), (s * .0072, .0515), (s * .0080, .0545), (s * .0070, .0580), (s * .0045, .0600)], "rimg", n=44, ax=(0, 0, 1))
+    lathe(k, [(-.0046, .0600), (-.0030, .0588), (.0030, .0588), (.0046, .0600)], "rimd", n=44, ax=(0, 0, 1))
+    Z = nz(V(*ax)); X = nz(np.cross((0, 1, 0) if abs(Z[1]) < .9 else (0, 0, 1), Z)); mv(k, s0, np.stack([X, np.cross(Z, X), Z], 1), m, c)
 def coin(): k = new("coin"); coinm(k); end(k)
 def relic_coin(): k = new("relic_coin"); coinm(k); s = len(k.parts); clov(k, .42); mv(k, s, rot((0, 0, 1), -.3), 1, (.042, .044, .014)); end(k)
 def scrollm(k, draw, c="f2e0b4"):      # свиток, раскрытый лицом; draw(t) — рисунок

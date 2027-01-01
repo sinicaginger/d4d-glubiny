@@ -1145,6 +1145,8 @@ func _plant_spawn(md: MaterialDef, p: Vector3, turn: float, variant: int) -> voi
 func _plant_mesh(md: MaterialDef, key: String) -> ArrayMesh:
 	var r2 := RandomNumberGenerator.new()
 	r2.seed = hash("plant" + key)
+	if AnimeBuild.on():
+		return AnimePlant.make(md, r2, _sg_grass())
 	if _rl_plants_on():
 		return RealPlant.build(md, r2, rl_kit, _sg_grass())
 	return PlantGen.build(md, r2, _lk_vs if _lk_vs > 0.0 else 0.25).mesh(PlantGen.colors(md), _own_mat(), 0.1)
@@ -3853,6 +3855,24 @@ func _pet_build() -> Node3D:
 	core.emission_enabled = true
 	core.emission = CFG.pet_color.lightened(0.6)
 	core.emission_energy_multiplier = CFG.pet_glow * 1.5
+	if AnimeBuild.on():   # один мягкий светящийся шарик
+		for r: Array in [[1.25, mat], [0.7, core]]:
+			var ball := MeshInstance3D.new()
+			var sp := SphereMesh.new()
+			sp.radius = CFG.pet_size * 0.5 * float(r[0])
+			sp.height = sp.radius * 2.0
+			sp.radial_segments = 20
+			sp.rings = 10
+			ball.mesh = sp
+			ball.material_override = r[1]
+			ball.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			root.add_child(ball)
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.albedo_color.a = 0.45
+		_pet_light = OmniLight3D.new()
+		_pet_light.shadow_enabled = CFG.pet_shadows
+		root.add_child(_pet_light)
+		return root
 	# шарик из кубиков: 3×3×3 без углов
 	var v := CFG.pet_size / 3.0
 	var bm := BoxMesh.new()

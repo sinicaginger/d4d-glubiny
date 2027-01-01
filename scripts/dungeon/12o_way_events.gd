@@ -308,7 +308,7 @@ func _wev_part(par: Node3D, at: Vector3, blobs: Array, s: float, cube: float) ->
 		_vox_blob((b[0] as Vector3) * s, (b[1] as Vector3) * s, b[2], rng, false, cube * s / maxf(0.05, _pv()))
 	var mi := _vox_flush(n)
 	if mi != null:
-		mi.material_override = _own_mat()
+		_rl_own(mi)
 	return n
 
 # ───── МЕШОЧНИК ─────
@@ -871,8 +871,7 @@ func _wev_guide_make(ev: Dictionary) -> bool:
 	ev["find"] = f
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
-	var bm := BoxMesh.new()
-	bm.size = Vector3.ONE * 0.09 * d.size
+	var bm := AnimeBuild.dot(0.09 * d.size)
 	mm.mesh = bm
 	mm.instance_count = maxi(4, d.count.x)
 	var mi := MultiMeshInstance3D.new()

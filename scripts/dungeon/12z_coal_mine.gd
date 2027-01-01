@@ -209,13 +209,20 @@ func _mine_put(d: CoalMineDef, c: Vector2i, i: int) -> void:
 		if tilt:
 			b = Basis(Vector3.RIGHT, -atan2(y.call(z + 0.4) - y.call(z - 0.4), 0.8))
 		return Transform3D(b, Vector3(x, y.call(z), z))
-	var rail := _mine_form("rail", func() -> ArrayMesh: return MineMesh.rail().mesh(cols, mat, 0.1, false))
+	var rail_mesh := func() -> ArrayMesh:
+		return MineMesh.rail_smooth(cols) if AnimeBuild.on() else MineMesh.rail().mesh(cols, mat, 0.1, false)
+	var cart_mesh := func() -> ArrayMesh:
+		return MineMesh.cart_smooth(cols) if AnimeBuild.on() else MineMesh.cart().mesh(cols, mat, 0.1, false)
+	var rail := _mine_form("rail", rail_mesh)
 	for k in 12:
 		var z := -2.4 + 0.8 * k
 		_mine_show(nd, rail, on_land.call(0.0, z, true) if z > 0.6 else Transform3D(Basis.IDENTITY, Vector3(0, 0.05, z)))
+		_mine_styled.append([nd.get_child(-1), "rail", rail_mesh, null])
 	var cart: Transform3D = on_land.call(0.0, 4.3, true)
 	cart.origin.y += 0.1
-	_mine_show(nd, _mine_form("cart", func() -> ArrayMesh: return MineMesh.cart().mesh(cols, mat, 0.1, false)), cart, true)
+	hn = nd.get_child_count()
+	_mine_show(nd, _mine_form("cart", cart_mesh), cart, true)
+	_mine_styled.append([nd.get_child(hn), "cart", cart_mesh, nd.get_child(hn + 1).get_child(0)])
 	# россыпь угля: вокруг трёх мест, крупные ближе к середине
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([c, "coal"])
@@ -278,8 +285,7 @@ func _mine_fire(d: CoalMineDef, nd: Node3D) -> void:
 	hot.emission = d.glow
 	hot.emission_energy_multiplier = 2.2
 	var put := func(p: Vector3, s: Vector3) -> void:
-		var b := BoxMesh.new()
-		b.size = s
+		var b := AnimeBuild.dot(s.y)
 		b.material = hot
 		_mine_show(nd, b, Transform3D(Basis.IDENTITY, p))
 	for q: Array in [[-0.6, 0.55, -2.55], [0.2, 0.95, -2.6], [0.65, 0.4, -2.5], [-0.1, 0.35, -2.35], [-0.35, 1.15, -2.75]]:

@@ -71,7 +71,7 @@ var cam: Camera3D
 var lantern: OmniLight3D
 var env: Environment
 var world_root: Node3D
-var fx_mesh: BoxMesh
+var fx_mesh: PrimitiveMesh
 var orb_nodes: Array[Sprite3D] = []
 var orb_ang := 0.0
 

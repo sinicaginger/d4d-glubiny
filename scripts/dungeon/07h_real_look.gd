@@ -16,7 +16,7 @@ func _rl_trees_on() -> bool:
 	return _rl_on and rl_def.trees
 
 func _rl_buildings_on() -> bool:
-	return _rl_on and rl_def.buildings
+	return _rl_on and rl_def.buildings or AnimeBuild.on()
 
 func _rl_plants_on() -> bool:
 	return _rl_on and rl_def.plants
@@ -96,7 +96,7 @@ const CAVE_STEP := 0.25   # подробность скалы над входо�
 # гладкая скала с тоннелем вместо столбиков. Только вместе с гладкой землёй: снаружи на скале лежит её материал.
 # again — собрать заново (поменялись настройки камней)
 func _rl_caves(again := false) -> void:
-	var on := sg_on and _rl_on and rl_def.rocks and _sg_cube <= 0.0   # в скале из кубиков и вход из кубиков
+	var on := sg_on and _rl_rocks_on() and _sg_cube <= 0.0   # в скале из кубиков и вход из кубиков
 	for cv: Dictionary in surf_caves:
 		if not cv.has("skin"):
 			continue
@@ -195,7 +195,7 @@ func _rl_cave(cv: Dictionary) -> Node3D:
 	var uv := PackedVector2Array()
 	uv.resize(v.size())
 	var mesh := ArrayMesh.new()
-	for part: Array in [[out_i, sg_mat], [in_i, rl_kit.stone_mat()]]:
+	for part: Array in [[out_i, sg_mat], [in_i, AnimeRock.mat() if AnimeRock.on() else rl_kit.stone_mat()]]:
 		if (part[0] as PackedInt32Array).is_empty():
 			continue
 		var arr := []
@@ -234,6 +234,18 @@ func _rl_built(vox: MeshInstance3D, parts: Array) -> void:
 
 func _rl_build_show(e: Dictionary) -> void:
 	var vox: MeshInstance3D = e["vox"]
+	if not e.has("cubes"):
+		e["cubes"] = vox.mesh
+	var own := vox.has_meta("own")       # своё покрытие для кубиков (_rl_own)
+	if AnimeBuild.on():                  # аниме-вид — в том же узле: место, поворот и тень уже его
+		vox.mesh = AnimeBuild.make(e["parts"], rl_kit)
+		if own:
+			vox.material_override = null
+		vox.visible = true
+		return
+	vox.mesh = e["cubes"]
+	if own:
+		vox.material_override = _own_mat()
 	var on := _rl_buildings_on()
 	if on and e["real"] == null:
 		e["real"] = RealBuild.build(e["parts"], rl_kit)
@@ -241,6 +253,11 @@ func _rl_build_show(e: Dictionary) -> void:
 	vox.visible = not on
 	if e["real"] != null:
 		(e["real"] as Node3D).visible = on
+
+# у постройки из кубиков своё покрытие (пятна не ползут, когда она движется). Рисованной оно не нужно
+func _rl_own(mi: MeshInstance3D) -> void:
+	mi.set_meta("own", true)
+	mi.material_override = null if _rl_buildings_on() else _own_mat()
 
 # собрать всё заново в нынешнем виде и подставить в уже стоящие копии
 # stones — только камни (галочка rocks в config/anime.tres): растения не трогать, так быстрее

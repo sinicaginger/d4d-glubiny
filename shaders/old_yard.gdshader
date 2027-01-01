@@ -7,6 +7,7 @@ render_mode skip_vertex_transform;
 #include "res://shaders/far_haze.gdshaderinc"
 uniform int part = 0;
 uniform float cube = 0.17;
+uniform bool soft = false;      // рисованный вид: ржавчина и мох мягкими пятнами, а не клетками
 uniform vec3 rust : source_color = vec3(0.43, 0.24, 0.14);
 uniform vec3 moss_color : source_color = vec3(0.36, 0.5, 0.2);
 uniform float moss = 0.7;
@@ -47,8 +48,11 @@ void vertex() {
 
 void fragment() {
 	float k = dread_k(wp.xz);
-	vec3 q = floor((lp - ln * 0.02) / cube);
-	float h = h3(q + 40.0);
+	vec3 q = (lp - ln * 0.02) / cube;
+	if (!soft) {
+		q = floor(q);
+	}
+	float h = soft ? clamp(n3(q * 0.8 + 40.0) * 1.6 - 0.3, 0.0, 0.999) : h3(q + 40.0);
 	if (part == 1 && h < k * 1.02 || part == 2 && h >= k) {
 		discard;
 	}

@@ -480,6 +480,7 @@ func _cn_material() -> ShaderMaterial:
 func _fx_list() -> Array:
 	var out := super()
 	out.append([_cn_material(), null])
+	out.append([AnimePlant.mat(), null])       # рисованные растения (AnimePlant)
 	out.append(["res://shaders/moonlit.gdshader", null])
 	return out
 
@@ -505,7 +506,7 @@ func _cn_grow(land: Vector2i, md: MaterialDef, pp: Vector3) -> void:
 		if not _cn_mesh.has(v):
 			var rr := RandomNumberGenerator.new()
 			rr.seed = hash("moon%d" % v)
-			_cn_mesh[v] = PlantGen.build(md, rr, _lk_vs if _lk_vs > 0.0 else 0.25).mesh(PlantGen.colors(md), _cn_material(), 0.06)
+			_cn_mesh[v] = AnimePlant.make(md, rr, _sg_grass(), _cnd().flower_glow * 0.5) if AnimeBuild.on() else PlantGen.build(md, rr, _lk_vs if _lk_vs > 0.0 else 0.25).mesh(PlantGen.colors(md), _cn_material(), 0.06)
 		var mi := MeshInstance3D.new()
 		mi.mesh = _cn_mesh[v]
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

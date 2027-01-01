@@ -53,7 +53,7 @@ static func house(d: MillDef, mat: Material) -> ArrayMesh:
 	var cols: Array = [Color.MAGENTA, d.stone, d.stone.darkened(0.2), d.wall, d.wall.darkened(0.09), d.wood, d.wood.darkened(0.3), d.roof, d.roof.darkened(0.2), d.roof.lightened(0.13),
 		Color(0.4, 0.54, 0.24), Color(0.85, 0.76, 0.58), Color(0.95, 0.78, 0.36), Color(1.0, 0.83, 0.5) if d.lights else Color(0.2, 0.24, 0.32)]
 	g.root = g.below   # на склоне основание уходит в землю
-	return g.mesh(cols, mat, 0.1)
+	return AnimeBuild.grid(g, cols, mat, 0.1)
 
 static func _walls(g: VoxGrid, iy: int, y: float) -> void:
 	var rad := _radius(maxf(y, 0.0))
@@ -140,8 +140,33 @@ static func _door(g: VoxGrid) -> void:
 		for z in 5:
 			g.put(Vector3(float(x) * VOX, 3.15 - 0.09 * float(z) - 0.02 * float(x * x) * 0.4, z1 - 0.1 + float(z) * VOX), ROOF_DARK if z == 4 or x % 3 == 0 else ROOF, true)
 
+static func _blades_smooth(d: MillDef) -> ArrayMesh:
+	var ps := []
+	var bar := func(a: Vector3, b: Vector3, col: Color, sort: String) -> void:
+		ps.append(["box", a.min(b), a.max(b), col, sort])
+	var wood := d.wood.lightened(0.1)
+	var dark := d.wood.darkened(0.15)
+	for k in 4:
+		var u := Vector3(cos(float(k) * PI * 0.5), sin(float(k) * PI * 0.5), 0.0).round()
+		var s := Vector3(-u.y, u.x, 0.0)
+		bar.call(u * 0.2 - s * 0.12 - Vector3(0, 0, 0.1), u * WING + s * 0.12 + Vector3(0, 0, 0.1), wood, "wood")
+		var n := 6
+		for i in n:   # полотнища разной длины: парус пузатый посередине
+			var r0 := 1.1 + (WING - 1.3) * float(i) / n
+			var r1 := 1.1 + (WING - 1.3) * float(i + 1) / n
+			var wide := 1.25 + 0.35 * sin((float(i) + 0.5) / n * PI)
+			bar.call(u * (r0 + 0.02) + s * 0.1 - Vector3(0, 0, 0.13), u * (r1 - 0.02) + s * (wide + 0.06) - Vector3(0, 0, 0.07), d.patch if i == 3 else (d.cloth if i % 2 == 0 else d.cloth.darkened(0.08)), "cloth")
+			bar.call(u * (r0 - 0.045) + s * 0.05 - Vector3(0, 0, 0.06), u * (r0 + 0.045) + s * (wide + 0.14) + Vector3(0, 0, 0.03), dark, "wood")
+			bar.call(u * (r0 - 0.03) + s * wide - Vector3(0, 0, 0.05), u * (r1 + 0.03) + s * (wide + 0.1) + Vector3(0, 0, 0.05), wood, "wood")
+		bar.call(u * (WING - 0.245) + s * 0.05 - Vector3(0, 0, 0.06), u * (WING - 0.155) + s * 1.42 + Vector3(0, 0, 0.03), dark, "wood")
+	ps.append(["box", Vector3(-0.34, -0.34, -0.3), Vector3(0.34, 0.34, 0.3), dark, "wood"])
+	ps.append(["box", Vector3(-0.19, -0.19, 0.28), Vector3(0.19, 0.19, 0.5), d.patch, "wood"])
+	return AnimeBuild.make(ps, null)
+
 ## четыре крыла: реечная рама и ткань, сдвинутая в одну сторону
 static func blades(d: MillDef, mat: Material) -> ArrayMesh:
+	if AnimeBuild.on():
+		return _blades_smooth(d)
 	var g := VoxGrid.new()
 	g.setup(WING + 0.3, WING * 2.0 + 0.6, WING + 0.3, VOX)
 	for k in 4:
@@ -163,4 +188,4 @@ static func blades(d: MillDef, mat: Material) -> ArrayMesh:
 					g.put(q, 1 if edge else 2, true)
 	g.blob(Vector3.ZERO, Vector3(0.42, 0.42, 0.42), 2, true)
 	g.blob(Vector3(0, 0, 0.35), Vector3(0.22, 0.22, 0.22), 5, true)
-	return g.mesh([Color.MAGENTA, d.wood.lightened(0.1), d.wood.darkened(0.15), d.cloth, d.cloth.darkened(0.08), d.patch], mat, 0.07, false)
+	return AnimeBuild.grid(g, [Color.MAGENTA, d.wood.lightened(0.1), d.wood.darkened(0.15), d.cloth, d.cloth.darkened(0.08), d.patch], mat, 0.07, false)

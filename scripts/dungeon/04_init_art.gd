@@ -179,8 +179,7 @@ func _init_scene() -> void:
 	lantern_energy = lantern.light_energy
 	_hand_weapon = player.get_node_or_null("Head/Camera/HandWeapon")
 	_hand_shield = player.get_node_or_null("Head/Camera/HandShield")
-	fx_mesh = BoxMesh.new()
-	fx_mesh.size = Vector3(0.12, 0.12, 0.12)
+	fx_mesh = AnimeBuild.dot(0.12)
 
 func _mk_label(pos: Vector2, fsize: int, parent: Node, col := Color.WHITE, outline := true) -> Label:
 	var l := Label.new()
