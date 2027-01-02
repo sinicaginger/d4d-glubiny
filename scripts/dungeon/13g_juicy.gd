@@ -10,7 +10,7 @@ const JC_FILE := "res://config/juicy.tres"
 const JC_SCALE := [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24]   # пентатоника, полутоны: любая из нот подходит к соседним
 
 var _jc_d: JuicyDef
-var _jc_fly: Array[Dictionary] = []   # летят к герою: {pk, from, t, long, side, size}
+var _jc_fly: Array[Dictionary] = []   # летят к герою: {pk, from, t, long, side, size}; t < 0 — ждёт своей очереди на земле
 var _jc_scan := 0.0
 var _jc_last := 0.0                   # через сколько секунд влетит последняя из летящих
 var _jc_n := 0                        # какая вещь подряд
@@ -177,12 +177,13 @@ func _jc_look(delta: float) -> void:
 	for g: Array in go:
 		var pk: Dictionary = g[1]
 		var nd := pk["node"] as Node3D
-		var long := maxf(d.fly * (0.5 + float(g[0]) / 6.0), _jc_last + d.gap)   # влетают по одной
-		_jc_last = long
+		var long := d.fly * (0.5 + float(g[0]) / 6.0)
+		var come := maxf(long, _jc_last + (d.gap if _jc_last < 1.0 else 0.02))   # влетают по одной, но большая куча не тянется полминуты
+		_jc_last = come
 		var shade := nd.get_node_or_null("Shadow") as Node3D
 		if shade != null:
 			shade.hide()
-		_jc_fly.append({"pk": pk, "from": nd.global_position, "t": 0.0, "long": long, "side": randf_range(-0.5, 0.5), "size": nd.scale.x})
+		_jc_fly.append({"pk": pk, "from": nd.global_position, "t": long - come, "long": long, "side": randf_range(-0.5, 0.5), "size": nd.scale.x})
 		pk["t"] = 1.0
 		if _jc_rare(pk) and _sfx_on():
 			_sfx.trail(nd, 0.07, 1.4, _jc_col(pk))
@@ -198,7 +199,7 @@ func _jc_move(delta: float) -> void:
 			continue
 		var nd := pk["node"] as Node3D
 		f["t"] = float(f["t"]) + delta
-		var q := minf(1.0, float(f["t"]) / float(f["long"]))
+		var q := clampf( float(f["t"]) / float(f["long"]), 0.0, 1.0)
 		if q >= 1.0 or player_hp <= 0.0:
 			_jc_fly.remove_at(i)
 			nd.scale = Vector3.ONE * float(f["size"])
