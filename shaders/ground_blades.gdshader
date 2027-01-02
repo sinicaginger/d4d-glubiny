@@ -8,6 +8,9 @@ global uniform vec4 far_lift;   // w — с какой высоты лежит �
 uniform sampler2D heights : filter_nearest, repeat_disable;   // высоты земли, шаг 0.5 м
 uniform sampler2D no_grass : filter_linear, repeat_disable;   // 1 — пол домов и пещер
 uniform sampler2D burn_t : filter_linear, repeat_disable, hint_default_black;   // выгоревшая трава (12z9n_mix.gd): квадрат земли вокруг пожара
+uniform sampler2D trail_t : filter_linear, repeat_disable, hint_default_black;   // примятая зверем трава (13h_tracks.gd): квадрат вокруг героя
+uniform vec4 trail_at = vec4(0.0);                            // его угол, сторона (0 — следов нет) и насколько трава ниже
+uniform float trail_light = 0.0;                              // насколько светлее травинки по краям следов: с них сбита роса
 uniform vec3 burn_at = vec3(0.0);                             // его угол и сторона, м; сторона 0 — ничего не горело
 uniform sampler2D blade_map : source_color, filter_linear, repeat_disable;   // цвет травинок биома, a — высота / 4
 uniform float amount = 1.0;        // окно «Настройки» → «Трава и цветы»
@@ -179,6 +182,12 @@ void vertex() {
 			float cd = distance(p, critters[i].xz);
 			tall *= 1.0 - critter_cut * (1.0 - smoothstep(critters[i].w * 0.5, critters[i].w, cd)) * step(abs(critters[i].y - y), 1.5);
 		}
+		float trod = 0.0;
+		if (trail_at.z > 0.0) {
+			vec2 tq = (p - trail_at.xy) / trail_at.z;
+			trod = textureLod(trail_t, tq, 0.0).r * step(0.0, tq.x) * step(0.0, tq.y) * step(tq.x, 1.0) * step(tq.y, 1.0);
+			tall *= 1.0 - trail_at.w * smoothstep(0.25, 0.6, trod);
+		}
 		float ang = r1 * 6.2832;
 		vec2 dir = vec2(cos(ang), sin(ang));
 		vec2 side = vec2(-dir.y, dir.x);
@@ -219,11 +228,12 @@ void vertex() {
 			float fade = smoothstep(far_m * 0.35, far_m * 0.95, d);
 			tone = base * mix(mix(1.0 - root_dark, 1.0 + tip_light, t), 1.0, fade);
 			tone = mix(tone, tip_color.rgb, tip_color.a * c);
+			tone = mix(tone, tone * 1.5 + 0.1, trail_light * smoothstep(0.02, 0.3, trod));
 		} else {
 			float own = fl * flower_amount * mix(0.5, smoothstep(0.35, 0.65, clump), flower_clumps);
 			float bl = bloom_at(p) * (1.0 - (dread.x > 0.0 ? dread_k(p) : 0.0));   // расцветшая земля
 			float want = clamp(max(own, bl * mix(0.45, 1.0, smoothstep(0.3, 0.6, clump))), 0.0, 1.0) * amount;
-			float k = ok * step(rank, want) * edge * step(0.01, ba.a);
+			float k = ok * step(rank, want) * edge * step(0.01, ba.a) * (1.0 - trail_at.w * step(0.2, trod));
 			// все точки одного цветка должны получить одни и те же случайные числа: они от очереди и плитки
 			float s1 = hash(vec2(rank * 977.0, org.x + org.y * 3.0));
 			float hgt = tall * flower_height * (0.75 + 0.5 * s1) * k;
