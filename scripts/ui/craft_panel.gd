@@ -4,6 +4,7 @@ extends Control
 ## «Значки» — слева ячейки со значками, справа выбранная вещь. Полосы прокрутки нет ни в одном: листается (card_deck.gd).
 
 signal make(index: int, now: bool)   # now — сразу съесть
+signal element(index: int, el: int)   # дать вещи стихию (вкладка «Усилить»)
 signal tab_changed(tab: int)
 signal closed
 
@@ -24,6 +25,7 @@ var _sel := 0
 var _open := false        # «Карточки»: вещь открыта крупно
 var _look := false        # вкладка меню: только смотреть
 var _page := 0
+var _to_sel := true
 
 func _ready() -> void:
 	get_viewport().size_changed.connect(func() -> void:
@@ -34,6 +36,8 @@ func _ready() -> void:
 			_open = false)
 
 ## rows — [{title, icon, desc, effect, can, now, do, gold, closed, props: ["Урон 12.6"], needs: [{icon, name, have, need, where}]}]
+## ещё: group — под каким заголовком лежит («Значки»), group_at — какой он по счёту; steps {at, names, colors} — ступени крепости,
+## change [[что, сейчас, станет]], el — значок стихии на ячейке, elements [{id, icon, title, tell, on, can, needs}] — какую стихию дать
 func show_rows(tabs: Array, tab: int, rows: Array, info: String, keep_sel: bool) -> void:
 	_tabs = tabs
 	_tab = tab
@@ -42,6 +46,7 @@ func show_rows(tabs: Array, tab: int, rows: Array, info: String, keep_sel: bool)
 	if not keep_sel:
 		_sel = 0
 		_page = 0
+		_to_sel = true
 		_open = false
 	_sel = clampi(_sel, 0, maxi(0, rows.size() - 1))
 	_build()
@@ -308,6 +313,8 @@ func _page_of(i: int, pic: bool, w: float) -> Control:
 	words.add_child(_wrap(_name_of(r), 28, 1.0, tw))
 	if String(r.get("desc", "")) != "":
 		words.add_child(_wrap(String(r["desc"]), 16, 0.85, tw))
+	if r.has("steps"):
+		_strength(vb, r, w)
 	_props(vb, r, w)
 	for n: Dictionary in r.get("needs", []):
 		vb.add_child(_need(n, w))
@@ -317,9 +324,92 @@ func _page_of(i: int, pic: bool, w: float) -> Control:
 	var sp := Control.new()
 	sp.size_flags_vertical = SIZE_EXPAND_FILL
 	vb.add_child(sp)
-	if _can_do(r):
+	if _can_do(r) and (r.has("do") or not r.has("steps")):
 		vb.add_child(_buttons(i))
+	if r.has("elements"):
+		_elements(vb, i, w)
 	return vb
+
+# ───── КРЕПОСТЬ И СТИХИЯ (вкладка «Усилить») ─────
+
+# три черты: медь, железо, звёздная руда; пройденные — цветом металла
+func _marks(s: Dictionary, h: float) -> Control:
+	var box := HBoxContainer.new()
+	box.mouse_filter = MOUSE_FILTER_IGNORE
+	box.add_theme_constant_override("separation", 4)
+	for k in range(1, (s["names"] as Array).size()):
+		var on := k <= int(s["at"])
+		var p := Panel.new()
+		p.set_meta("no_glass", true)
+		p.set_meta("look", "off")
+		p.mouse_filter = MOUSE_FILTER_IGNORE
+		p.custom_minimum_size = Vector2(h * 2.0, h)
+		p.add_theme_stylebox_override("panel", CardDeck.style(s["colors"][k] if on else Color(1, 1, 1, 0.06), s["colors"][k] if on else Color(1, 1, 1, 0.4), 1, 0.0, 2))
+		box.add_child(p)
+	return box
+
+# ступени подряд и что изменится: «Урон 12 → 16»
+func _strength(vb: Control, r: Dictionary, w: float) -> void:
+	var s: Dictionary = r["steps"]
+	var names: Array = s["names"]
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	vb.add_child(row)
+	for k in names.size():
+		var col := VBoxContainer.new()
+		col.add_theme_constant_override("separation", 3)
+		col.custom_minimum_size.x = floorf((w - 8.0 * (names.size() - 1)) / names.size())
+		row.add_child(col)
+		var on := k <= int(s["at"])
+		var p := Panel.new()
+		p.set_meta("no_glass", true)
+		p.set_meta("look", "off")
+		p.custom_minimum_size.y = 6.0
+		p.add_theme_stylebox_override("panel", CardDeck.style(s["colors"][k] if on else Color(1, 1, 1, 0.12), s["colors"][k] if on else Color(1, 1, 1, 0.3), 1, 0.0, 3))
+		col.add_child(p)
+		col.add_child(CardDeck.label(names[k], 15, 1.0 if k == int(s["at"]) else 0.55))
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 2)
+	vb.add_child(box)
+	for c: Array in r.get("change", []):
+		box.add_child(_prop(c[0], String(c[1]) + (" → " + String(c[2]) if String(c[2]) != "" else ""), w))
+
+func _elements(vb: Control, i: int, w: float) -> void:
+	var list: Array = _rows[i]["elements"]
+	if list.is_empty():
+		return
+	vb.add_child(CardDeck.label(String(_rows[i].get("el_word", "Стихия")), 17, 0.75, false))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	vb.add_child(row)
+	for e: Dictionary in list:
+		var on: bool = e["on"]
+		var c := CardDeck.card(on, CardDeck.GOLD if e["can"] else Color.WHITE)
+		var b: Button = c[0]
+		b.custom_minimum_size = Vector2(floorf((w - 8.0 * (list.size() - 1)) / list.size()), 116.0)
+		b.disabled = not bool(e["can"])
+		b.add_theme_stylebox_override("disabled", b.get_theme_stylebox("normal"))
+		b.tooltip_text = "%s: %s" % [e["title"], e["tell"]]
+		for n: Dictionary in e["needs"]:
+			if int(n["have"]) < int(n["need"]) and String(n["where"]) != "":
+				b.tooltip_text += "\n%s: %s" % [n["name"], n["where"]]
+		var v: VBoxContainer = c[1]
+		for sd: String in ["left", "top", "right", "bottom"]:
+			v.set("offset_" + sd, 5 if sd in ["left", "top"] else -5)
+		v.add_theme_constant_override("separation", 1)
+		v.add_child(_pic(e["icon"], 30.0, not on and not bool(e["can"])))
+		v.add_child(CardDeck.label(e["title"], 16, 1.0 if on or e["can"] else 0.75))
+		if on:
+			v.add_child(CardDeck.label("на вещи", 14, 0.7))
+		else:
+			for n: Dictionary in e["needs"]:
+				var h := _chip(n, 20.0)
+				h.size_flags_horizontal = SIZE_SHRINK_CENTER
+				v.add_child(h)
+		b.pressed.connect(func() -> void:
+			_sel = i
+			element.emit(i, int(e["id"])))
+		row.add_child(b)
 
 # свойства по одному в строке: слева что, справа сколько. Слова без числа — своей строкой
 func _props(vb: Control, r: Dictionary, w: float) -> void:
@@ -518,7 +608,11 @@ func _cells(area: Vector2) -> void:
 	row.add_child(d)
 	d.turned.connect(func(p: int) -> void: _page = p)
 	d.gap = maxf(0.0, d.gap - 6.0)
-	d.setup(Vector2(area.x * 0.58, area.y), 6, 6, _rows.size(), _page, _cell)
+	var at := Vector2(area.x * 0.58, area.y)
+	if _rows.any(func(r: Dictionary) -> bool: return String(r.get("group", "")) != ""):
+		_grouped(d, at)
+	else:
+		d.setup(at, 6, 6, _rows.size(), _page, _cell)
 	_page = d.page
 	var side := PanelContainer.new()
 	side.set_meta("no_glass", true)
@@ -526,6 +620,48 @@ func _cells(area: Vector2) -> void:
 	side.add_theme_stylebox_override("panel", CardDeck.style(Color(1, 1, 1, 0.06), Color(1, 1, 1, 0.22), 1, 20.0))
 	side.add_child(_page_of(_sel, true, area.x * 0.42 - 60.0))
 	row.add_child(side)
+
+# те же ячейки под заголовками. Страница — сколько рядов влезло; заголовок от своих ячеек не отрывается
+const GROUP_H := 30.0
+
+func _grouped(d: CardDeck, at: Vector2) -> void:
+	var groups := {}
+	for i in _rows.size():
+		var k := [int(_rows[i].get("group_at", 0)), String(_rows[i].get("group", ""))]
+		groups[k] = groups.get(k, []) + [i]
+	var keys := groups.keys()
+	keys.sort()
+	var inner := at - Vector2(CardDeck.ARROW * 2.0, CardDeck.DOTS + 6.0)
+	var s := floorf((inner.x - d.gap * 5.0) / 6.0)
+	var tall := floorf(minf(s, (inner.y - d.gap * 5.0) / 6.0))
+	var sheets: Array = [[]]      # на листе: [y, заголовок или номер, столбец]
+	var y := 0.0
+	for k: Array in keys:
+		var head := GROUP_H if k[1] != "" else 0.0
+		var list: Array = groups[k]
+		for from in range(0, list.size(), 6):
+			var h := (head if from == 0 else 0.0) + tall
+			if y > 0.0 and y + h > inner.y:
+				sheets.append([])
+				y = 0.0
+			if from == 0 and head > 0.0:
+				sheets[-1].append([y, k[1], 0])
+				y += head
+			for j in mini(6, list.size() - from):
+				sheets[-1].append([y, list[from + j], j])
+			y += tall + d.gap
+	if _to_sel:      # окно открылось: на той странице, где выбранное
+		_page = maxi(0, sheets.find_custom(func(sh: Array) -> bool: return sh.any(func(x: Array) -> bool: return x[1] is int and x[1] == _sel)))
+		_to_sel = false
+	d.setup(at, 1, 1, sheets.size(), _page, func(p: int) -> Control:
+		var all := Control.new()
+		all.mouse_filter = MOUSE_FILTER_IGNORE
+		for x: Array in sheets[p]:
+			var c: Control = CardDeck.label(x[1], 17, 0.75, false) if x[1] is String else _cell(x[1])
+			all.add_child(c)
+			c.position = Vector2(float(x[2]) * (s + d.gap), x[0])
+			c.size = Vector2(inner.x, GROUP_H) if x[1] is String else Vector2(s, tall)
+		return all)
 
 func _cell(i: int) -> Control:
 	var r: Dictionary = _rows[i]
@@ -537,6 +673,15 @@ func _cell(i: int) -> Control:
 	var p := _pic(r.get("icon"), 30.0, not can)
 	p.size_flags_vertical = SIZE_EXPAND_FILL
 	vb.add_child(p)
+	if r.has("steps"):
+		var m := _marks(r["steps"], 7.0)
+		m.size_flags_horizontal = SIZE_SHRINK_CENTER
+		vb.add_child(m)
+	if r.get("el") != null:
+		var e := _pic(r["el"], 20.0)
+		e.position = Vector2(6, 5)
+		e.size = Vector2(20, 20)
+		(c[0] as Button).add_child(e)
 	(c[0] as Button).pressed.connect(func() -> void:
 		_sel = i
 		_build())

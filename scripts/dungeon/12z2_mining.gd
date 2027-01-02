@@ -9,6 +9,8 @@ const VEIN_DIR := "res://config/veins/"
 const MNG_SEE := 210.0
 const MNG_TELL: Array[String] = ["Разбивает серую породу: медь, уголь.", "Разбивает серую и рыжую породу: медь, железо.", "Разбивает любую породу, даже синюю."]
 
+const MNG_ANY := "Разбивает любую руду и завалы"
+
 var veins: Array[Dictionary] = []      # {def, cell, o, node, left, r, key, mark, rub, ore}
 var grots: Array[Dictionary] = []      # {cell, o, fw, need, left, node, plug, key, mark, props}
 var _mng_d: MiningDef = null
@@ -112,7 +114,7 @@ func _craft_row(r: RecipeDef) -> Dictionary:
 	if r.item == "":
 		row["effect"] = "Выйдет %s: «%s». Возьми в руку другое оружие, и новое будет того же вида" % [["обычное", "добротное", "редкое", "легендарное"][r.rarity], _craft_alike()]
 	elif _weapon_by_file(r.item) != null and _weapon_by_file(r.item).mine > 0:
-		row["effect"] = MNG_TELL[_weapon_by_file(r.item).mine - 1] + "\n" + String(row["effect"])
+		row["effect"] = _mng_tell(_weapon_by_file(r.item).mine) + "\n" + String(row["effect"])
 	return row
 
 # оружие из металла в списке — таким, каким выйдет
@@ -127,7 +129,14 @@ func _item_desc(it: Dictionary) -> String:
 	var k := _mng_power(it)
 	if k <= 0 or not _mng().enabled:
 		return s
-	return s + "\n" + MNG_TELL[k - 1]
+	return s + "\n" + _mng_tell(k)
+
+# какая кирка нужна породе на самом деле
+func _mng_need(need: int) -> int:
+	return 1 if _mng().one_pick else need
+
+func _mng_tell(k: int) -> String:
+	return MNG_ANY if _mng().one_pick else MNG_TELL[k - 1]
 
 func _mng_pick_name(need: int) -> String:
 	for d: WeaponDef in _weapon_defs():
@@ -219,7 +228,7 @@ func _mng_find(d: MiningDef) -> Dictionary:
 			var pool := spots.filter(func(c: Vector2i) -> bool: return far.call(c, v.from_home))
 			var fit := pool.filter(func(c: Vector2i) -> bool: return _mng_fits(v, c))
 			if in_land:
-				fit = there
+				fit = _mng_deepest(there, v)
 			elif fit.size() < want * 4:   # маленький мир: крепкая руда — там, где всего опаснее
 				pool.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return _land_level(a) > _land_level(b))
 				fit = pool.slice(0, maxi(want * 4, pool.size() / 5))
@@ -264,6 +273,30 @@ func _mng_find(d: MiningDef) -> Dictionary:
 		out["at"][id] = own.map(func(c: Vector2i) -> Array: return [c.x, c.y])
 	return out
 
+# места своей земли: сперва те, что дальше всего от её края
+func _mng_deepest(there: Array[Vector2i], v: VeinDef) -> Array[Vector2i]:
+	if v.deep <= 0.0:
+		return there
+	var by: Array = [[], [], [], [], []]
+	for c: Vector2i in there:
+		var n := 0
+		for k in range(1, 5):
+			var r := v.deep * k / 4.0 / CELL
+			var same := true
+			for i in 12:
+				var q := c + Vector2i((Vector2.from_angle(TAU * i / 12.0) * r).round())
+				if q.x >= 0 and q.y >= 0 and q.x < MAP_W and q.y < MAP_H and _surf_biome_at(q).id != v.land:
+					same = false
+					break
+			if not same:
+				break
+			n = k
+		by[4 - n].append(c)
+	var out: Array[Vector2i] = []
+	for a: Array in by:
+		out.append_array(a)
+	return out
+
 # ───── ПОСТРОЙКА ─────
 
 func _mng_clear() -> void:
@@ -298,10 +331,19 @@ func _mng_build() -> void:
 		return
 	var key := str([MAP_W, d.grot_count, d.grot_gap, d.grot_from_home, realms.size(), coal_mines.map(func(m: Dictionary) -> Vector2i: return m["cell"])] + _mng_kinds().map(func(v: VeinDef) -> Array:
 		return [v.resource_path.get_file(), v.where, v.least, v.per_km, v.gap, v.from_home, v.from_level, v.to_level, v.land]))
+	var deep := str(_mng_kinds().map(func(v: VeinDef) -> float: return v.deep if v.land != "" else 0.0))
 	var s := _mng_sv()
 	if String(s.get("key", "")) != key:
 		s.merge(_mng_find(d), true)
 		s["key"] = key
+		s["deep"] = deep
+	elif String(s.get("deep", "")) != deep:      # прежний мир: в глубину уходят только жилы своих земель, остальное на месте
+		var f := _mng_find(d)
+		for v: VeinDef in _mng_kinds():
+			if v.land != "":
+				var id := v.resource_path.get_file().get_basename()
+				(s["at"] as Dictionary)[id] = f["at"][id]
+		s["deep"] = deep
 	for v: VeinDef in _mng_kinds():
 		for a: Array in (s["at"] as Dictionary).get(v.resource_path.get_file().get_basename(), []):
 			_vein_put(v, Vector2i(int(a[0]), int(a[1])))
@@ -587,7 +629,8 @@ func _mng_say(t: String) -> void:
 
 func _mng_hit(t: Dictionary) -> void:
 	var d := _mng()
-	var need := int(t["need"]) if t.has("need") else (t["def"] as VeinDef).need
+	var hard := int(t["need"]) if t.has("need") else (t["def"] as VeinDef).need
+	var need := _mng_need(hard)
 	var k := _mng_power(_weapon())
 	var body: Node3D = t["plug"] if t.has("need") else t["node"]
 	var away := (t["o"] as Vector3) - player.global_position
@@ -606,7 +649,7 @@ func _mng_hit(t: Dictionary) -> void:
 	t["left"] = float(t["left"]) - (1.0 + d.better * float(k - need))
 	var last := float(t["left"]) <= 0.01
 	var part := clampf(1.0 - float(t["left"]) / all, 0.0, 1.0)   # сколько уже выбито
-	var rock := d.rock(need)
+	var rock := d.rock(hard)
 	# чем ближе к концу, тем больше крошек, глубже трещины и громче камень
 	_burst(chip, rock.lightened(0.2), 6 + roundi(12.0 * part), 2.6 + 1.2 * part)
 	Audio.play("block", chip, -5.0 + 5.0 * part, 0.72 + 0.3 * part + randf_range(-0.03, 0.03))

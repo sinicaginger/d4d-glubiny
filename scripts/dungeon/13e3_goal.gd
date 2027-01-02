@@ -236,6 +236,17 @@ func _bgl_look() -> Dictionary:
 				g["why"] = "Скоро стемнеет"
 			elif not _fire_by(_tent_pos(), _camp().ambush_fire):
 				g["why"] = "У костра спокойнее"
+		7:
+			var w := _up_best(_gd_goal.tier)
+			if w.is_empty():
+				return {}
+			g["key"] += str(_gear_tier(w))
+			g["title"] = _iname(w)
+			g["pic"] = _item_icon(w)
+			g["needs"] = _bgl_needs(_up_needs(w))
+			g["why"] = _up_place_word() if _up_has(w) else ""
+			g["act"] = "up" if _up_place_ok() else ""
+			g["word"] = _up().tab if _up_place_ok() else ""
 		5:
 			g["title"] = _surf_biome_at(_gd_land(_gd_goal.land)).title
 			g["pic"] = _wheel_icon(_gd_goal.icon)
@@ -304,6 +315,8 @@ func _bgl_do() -> void:
 			else:
 				_place_light("fire")
 				_hero_save()
+		"up":
+			_up_do(_up_best(_gd_goal.tier))
 		"choose":
 			_menu_go("craft")
 		"build":

@@ -113,6 +113,9 @@ func _nx_find(d: GuideDef) -> void:
 		return
 	var r := _nx_recipe()
 	var lack := _nx_lacks(_recipe_needs(r)) if r != null else ""
+	var up := _up_best(_gd_goal.tier) if _gd_goal.kind == 7 else {}
+	if not up.is_empty():
+		lack = _nx_lacks(_up_needs(up))
 	if _gd_goal.kind == 2 and _nx_part() != null:
 		lack = _nx_lacks(_dom_needs(_nx_part()))
 	var spots: Array[Vector3] = []
@@ -126,6 +129,12 @@ func _nx_find(d: GuideDef) -> void:
 		for b: Dictionary in _dom_all:
 			var c: Vector2 = (b["box"] as Rect2).get_center()
 			spots.append(_dom_o(b) + Vector3(c.x, 0.0, c.y))
+	elif not up.is_empty():
+		if not _up_place_ok():   # руда есть, осталось дойти до огня
+			_nx_for = "campfire"
+			for it: Dictionary in interacts:
+				if String(it["kind"]) == "campfire":
+					spots.append(it["pos"])
 	elif _gd_goal.kind == 6 and not tent_at.is_empty():
 		_nx_for = _gd_goal.icon
 		spots.append(_tent_pos())
@@ -170,7 +179,7 @@ func _nx_spots(id: String) -> Array[Vector3]:
 				out.append(l["o"])
 	for v: Dictionary in get("veins"):
 		var k: VeinDef = v["def"]
-		if k.material == id and int(v["left"]) > 0 and inv.any(func(it: Dictionary) -> bool: return _mng_power(it) >= k.need):
+		if k.material == id and int(v["left"]) > 0 and inv.any(func(it: Dictionary) -> bool: return _mng_power(it) >= _mng_need(k.need)):
 			out.append(v["o"])
 	if id == "copper" and _el_wire():
 		for s: Dictionary in scraps:

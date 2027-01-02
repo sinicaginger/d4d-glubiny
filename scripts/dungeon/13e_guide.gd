@@ -157,6 +157,8 @@ func _gd_open(s: GuideStepDef) -> bool:
 		if at.x < 0 or s.only_high and not (has_method("_on_plateau") and bool(call("_on_plateau", at))):
 			return false
 	match s.kind:
+		7:
+			return _up_on() and not _up_best(s.tier).is_empty()
 		5:
 			return true
 		0:
