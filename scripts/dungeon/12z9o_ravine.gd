@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12z9n2_pals.gd"
+extends "res://scripts/dungeon/12z9n3_react.gd"
 # РАСЩЕЛИНА НА ЛУГУ (config/ravine.tres, RavineDef): одна на мир. Форма — scripts/common/ravine_mesh.gd.
 # Встаёт самой последней на готовый мир и вырезает себя в карте высот, остальное от неё не сдвигается. Место помнит sv["ravine"].
 # Вниз — на верёвке с любого края (12h_rope.gd) или по уступам. Наверх — так же: уступы ниже предела рук (12t_climb.gd).
@@ -60,13 +60,14 @@ func _rav_cells(o: Vector3, b: Basis, d: RavineDef) -> Dictionary:
 	return out
 
 # чем хуже место, тем больше; INF — не встать
-func _rav_cost(c: Vector2i, k: int, d: RavineDef, most: float) -> float:
+func _rav_cost(c: Vector2i, k: int, d: RavineDef, most: float, cells: Array) -> float:
 	var o := _cc(c)
 	var b := _rav_basis(k)
 	var lo := INF
 	var hi := -INF
 	var trees := 0
-	for q: Vector2i in _rav_cells(o, b, d):
+	for dq: Vector2i in cells:
+		var q := c + dq
 		if not _rav_free(q) or _on_build(_cc(q)) or not d.biomes.is_empty() and not _surf_biome_at(q).id in d.biomes:
 			return INF
 		lo = minf(lo, _fh(q))
@@ -117,6 +118,13 @@ func _rav_find(d: RavineDef) -> Array:      # [x, y, поворот]
 				l = absf(far - d.from_cliff.x) if far >= d.from_cliff.x and far <= d.from_cliff.y else 1000.0 + l
 			spots.append([l, c])
 	spots.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1]))
+	var under: Array = []      # клетки под расщелиной от её середины; вразброс — плохое место видно с первых же
+	for k in RAV_TURNS:
+		var q: Array = _rav_cells(_cc(Vector2i(50, 50)), _rav_basis(k), d).keys().map(func(x: Vector2i) -> Vector2i: return x - Vector2i(50, 50))
+		var mixed: Array = []
+		for i in q.size():
+			mixed.append(q[(i * 89) % q.size()] if q.size() % 89 != 0 else q[i])
+		under.append(mixed)
 	for most: float in [2.2, 3.6, 6.2]:      # мир тесный — можно и на склоне
 		var best: Array = []
 		var top := INF
@@ -129,7 +137,7 @@ func _rav_find(d: RavineDef) -> Array:      # [x, y, поворот]
 			if not _rav_free(c) or not taken.all(func(t: Array) -> bool: return Vector2(c - (t[0] as Vector2i)).length() >= float(t[1])):
 				continue
 			for k in RAV_TURNS:
-				var f := _rav_cost(c, k, d, most)
+				var f := _rav_cost(c, k, d, most, under[k])
 				if f == INF or float(spots[i][0]) + f >= top or _edge_near(_cc(c), d.length * 0.5 + 3.0):
 					continue
 				top = float(spots[i][0]) + f

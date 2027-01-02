@@ -77,7 +77,6 @@ pet_start = false
 pet_glow = 1.0
 pet_height = 1.9
 pet_follow = 4.0
-damage_numbers = true
 show_hotbar = true
 inv_live = true
 hero_portrait = false

@@ -611,12 +611,16 @@ func _sg_h(px: float, pz: float) -> float:
 			return h - _lk_vs
 	return h
 
-# стена плато: видимая земля отступает вглубь на полтора метра, за глыбы. Иначе вдали, где сетка крупнее, она торчала бы между ними
+# стена плато: видимая земля отступает вглубь на полтора метра, за глыбы. Иначе вдали, где сетка крупнее, она торчала бы между ними.
+# У подножия стены точки на самом её склоне тоже опускаются: оставаясь на своей высоте среди опущенных, они торчали острыми зубцами до трёх метров
 func _sg_sunk(x: int, z: int, h: float) -> float:
 	var low := h
+	var high := h
 	for o: Vector2i in SG_SUNK:
-		low = minf(low, surf_hm[clampi(z + o.y, 0, surf_hn - 1) * surf_hn + clampi(x + o.x, 0, surf_hn - 1)])
-	return low if h - low > 3.0 else h
+		var v := surf_hm[clampi(z + o.y, 0, surf_hn - 1) * surf_hn + clampi(x + o.x, 0, surf_hn - 1)]
+		low = minf(low, v)
+		high = maxf(high, v)
+	return low if h - low > (0.8 if high - low > 5.0 else 3.0) else h
 
 # кусок 16×16 м. Зовётся из потоков: карту высот только читает
 func _sg_chunk(key: Vector2i, step: int, sb: RefCounted) -> void:

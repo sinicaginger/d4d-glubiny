@@ -81,9 +81,12 @@ func _spark_fire(at: Vector3, size: float, time: float, who: Dictionary) -> void
 		var e: Dictionary = who["e"]
 		var h := float(e["h"])
 		var w := maxf(0.3, float(e.get("rad", 0.4)))
-		_flame(root, Vector3(0, h * 0.55, 0), size)
-		for k in 3:
-			_flame(root, Vector3(0, h * 0.1, w * 1.25).rotated(Vector3.UP, k * TAU / 3.0 + 0.5), size * 0.6)
+		if _flame_alive():
+			root.add_child(FlameBed.body(w, h, clampf(h * 0.55, 0.35, 1.1)))
+		else:
+			_spark_old(root, h, w, size)
+	elif _flame_alive():
+		root.add_child(FlameBed.body(float(tree_at[who["tree"]][4]) + 0.15, 2.6, 0.95))
 	else:                 # дерево: языки вокруг ствола и выше по нему
 		var r: float = tree_at[who["tree"]][4]
 		for k in 5:
@@ -96,9 +99,23 @@ func _spark_fire(at: Vector3, size: float, time: float, who: Dictionary) -> void
 	_flame_life(root, 0.05)
 	_sparks.append(s)
 
+func _spark_old(root: Node3D, h: float, w: float, size: float) -> void:
+	_flame(root, Vector3(0, h * 0.55, 0), size)
+	for k in 3:
+		_flame(root, Vector3(0, h * 0.1, w * 1.25).rotated(Vector3.UP, k * TAU / 3.0 + 0.5), size * 0.6)
+
+# огонь из множества разных языков (config/mix.tres → fire_alive)
+func _flame_alive() -> bool:
+	return false      # → 12z9n3_react.gd
+
 # сколько в огне жизни, 0…1. Языки не сжимаются: оседают и рвутся, остаются редкие искры (shaders/campfire.gdshader → life)
 const FIRE_DIE := 2.2            # угасает столько секунд
 func _flame_life(root: Node3D, k: float) -> void:
+	for n: Node in root.get_children():
+		if n is FlameBed:
+			(n as FlameBed).heat(k)
+	if root.get_child_count() > 0 and root.get_child(0) is FlameBed:
+		return
 	if not Vanish.on():
 		root.scale = Vector3.ONE * maxf(k, 0.05)
 		return
