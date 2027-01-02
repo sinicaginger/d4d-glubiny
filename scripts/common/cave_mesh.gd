@@ -87,7 +87,11 @@ func build() -> void:
 				p /= float(m)
 				var g := Vector3(s0 + s2 + s4 + s6 - s1 - s3 - s5 - s7, s0 + s1 + s4 + s5 - s2 - s3 - s6 - s7, s0 + s1 + s2 + s3 - s4 - s5 - s6 - s7)
 				id[i] = v.size() + 1
-				v.append(Vector3(float(x0 + x - PAD) + 0.5 + p.x, float(k0 + k) + 0.5 + p.y, float(z0 + z - PAD) + 0.5 + p.z) * vs)
+				var q := Vector3(float(x0 + x - PAD) + 0.5 + p.x, float(k0 + k) + 0.5 + p.y, float(z0 + z - PAD) + 0.5 + p.z) * vs
+				# клетки ровные, а камень — нет: края чуть гуляют (меньше зазора камеры)
+				q.x += 0.09 * sin(q.z * 2.3 + sin(q.y * 1.7) * 1.3) + 0.05 * sin(q.z * 5.1 + q.y * 3.1)
+				q.z += 0.09 * sin(q.x * 2.1 + sin(q.y * 1.9 + 2.0) * 1.3) + 0.05 * sin(q.x * 4.7 - q.y * 2.9)
+				v.append(q)
 				n.append(g.normalized() if g.length_squared() > 1e-8 else Vector3.UP)
 				var cc: int = z * sw + x
 				var wc: Color = wall[cc]

@@ -816,6 +816,8 @@ func _spawn_climbs() -> void:
 
 func _spawn_climb(cz: Dictionary) -> void:
 	_climb_glow(cz)
+	if call("_cv_climb", cz):
+		return   # рисованные пещеры: лестница и лиана без кубиков (07d2_cave_look.gd)
 	if true:
 		var a: Vector2i = cz["a"]
 		var d: Vector2i = cz["dir"]
@@ -869,8 +871,8 @@ func _climb_glow(cz: Dictionary) -> void:
 	var d: Vector2i = cz["dir"]
 	var bottom: float = cz["bottom"]
 	var hgt: float = float(cz["top"]) - bottom + 0.6
-	var edge := _cc(a) + Vector3(d.x, 0, d.y) * (CELL * 0.5 - 0.1)
-	var side := Vector3(d.y, 0, -d.x)
+	var edge := _cc(a) + Vector3(d.x, 0, d.y) * (CELL * 0.5 - (0.16 if call("_cv_on") else 0.1))
+	var side := Vector3(d.y, 0, -d.x) * (0.84 if call("_cv_on") else 1.0)   # на рисованной — у самых жердей: стена там бугристая
 	var bm := BoxMesh.new()
 	bm.size = Vector3(0.06, hgt, 0.06)
 	bm.material = _climb_glow_mat
@@ -921,7 +923,9 @@ func _spawn_flights() -> void:
 		var mid := Vector3(start.x, top, start.z) + slope * 0.5
 		body.transform = Transform3D(Basis(side, nrm, z), mid - nrm * 0.2)
 		world_root.add_child(body)
-		if _vox_walls() and _lk_mat != null and not bool(call("_cv_on")):
+		if _vox_walls() and bool(call("_cv_steps", fl, stone)):
+			continue
+		if _vox_walls() and _lk_mat != null:
 			_flight_voxels(fl, stone)
 			continue
 		var per := 4
@@ -1037,7 +1041,7 @@ void fragment() {
 }
 """
 	var m := ShaderMaterial.new()
-	m.shader = _liquid_shader
+	m.shader = load("res://shaders/cave_liquid.gdshader") if bool(call("_cv_on")) else _liquid_shader
 	var c: Color = theme.get("pit", Color(0.2, 0.4, 0.8))
 	for zt: Dictionary in zone_themes:
 		if String(zt.get("pn", "")) == kind:
@@ -1074,6 +1078,12 @@ func _spawn_liquids() -> void:
 			mi.material_override = mats[kind]
 			mi.position = Vector3((float(x) + 0.5) * CELL, lvl, (float(y) + 0.5) * CELL)
 			world_root.add_child(mi)
+			if call("_cv_on"):   # с каких сторон берег: там рваный край (cave_liquid.gdshader)
+				var sh := [0.0, 0.0, 0.0, 0.0]
+				for i in 4:
+					var nb := c + ([Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1)][i] as Vector2i)
+					sh[i] = 0.0 if _inb(nb.x, nb.y) and pool_map[_idx(nb.x, nb.y)] == 1 or _open(nb) and _bottom(nb) < lvl - 0.9 else 1.0
+				mi.set_instance_shader_parameter("shore", Vector4(sh[0], sh[1], sh[2], sh[3]))
 			if (kind == "лава" or kind == "кислота") and (x + y * 3) % 5 == 0 and lit < 24:
 				lit += 1
 				var pl := OmniLight3D.new()
@@ -1277,6 +1287,10 @@ func _web(c: Vector2i) -> void:
 	spr.modulate = Color(1, 1, 1, 0.7)
 	spr.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	spr.position = _cc(c) + Vector3(0, 0.04, 0)
+	if bool(call("_cv_on")):
+		spr.texture = load("res://sprites/cave_web.png")
+		spr.pixel_size = 2.0 / 256.0
+		spr.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	world_root.add_child(spr)
 
 func _bookshelf(c: Vector2i) -> void:

@@ -436,9 +436,10 @@ func _physics_process(delta: float) -> void:
 		stat_notes.pop_front()
 	shake = maxf(0.0, shake - delta * 2.0)
 	focus_t = maxf(0.0, focus_t - delta)
+	var torch_e: float = _cv().torch if _cv_on() else 1.7
 	for i in range(torch_lights.size()):
 		if is_instance_valid(torch_lights[i]):
-			torch_lights[i].light_energy = 1.7 + sin(_ts * 9.0 + float(i) * 1.7) * 0.2 + sin(_ts * 23.0 + float(i)) * 0.1
+			torch_lights[i].light_energy = torch_e + sin(_ts * 9.0 + float(i) * 1.7) * 0.2 + sin(_ts * 23.0 + float(i)) * 0.1
 	if world_root.get_child_count() > 0:
 		_update_fx(delta)
 	if not _live():

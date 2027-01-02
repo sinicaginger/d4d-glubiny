@@ -41,7 +41,7 @@ void fragment() {
 	w /= w.x + w.y + w.z;
 	float a = n3(wpos * 0.45);
 	float b = n3(wpos * vec3(3.2, 1.5, 3.2) + a * 3.0);
-	float flo = smoothstep(0.55, 0.8, nn.y + (b - 0.5) * 0.25);      // пол: граница рваная
+	float flo = smoothstep(0.6, 0.72, nn.y + (b - 0.5) * 0.3);      // пол: граница рваная
 	vec3 s = vec3(0.0);
 	vec3 o = vec3(0.0);
 	float h = 0.0;

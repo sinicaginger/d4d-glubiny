@@ -214,6 +214,8 @@ func _lab_wrote(paths: Array) -> void:
 	for path: String in paths:
 		if ResourceLoader.exists(path) and ResourceLoader.has_cached(path) and not lab_file.has(path) and not LAB_LATER.any(func(d: String) -> bool: return path.begins_with(d)):
 			Game.reread(path)
+	if paths.has("res://config/cave_look.tres"):
+		call("_cv_hot")
 	if surface and scr == "lab":
 		_lab_people()
 

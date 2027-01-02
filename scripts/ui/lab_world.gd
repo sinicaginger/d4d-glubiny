@@ -1799,6 +1799,8 @@ func when(path: String, p: Dictionary) -> String:
 		return "world"
 	if path == W and NEW_HERO.has(nm):
 		return "hero"
+	if path == "res://config/cave_look.tres":
+		return "cave" if nm in ["enabled", "detail", "tint", "floor_bumps"] else "live"
 	if _is_sky(path, p["name"]):
 		return "live"
 	for f: String in RESTART_FILES:

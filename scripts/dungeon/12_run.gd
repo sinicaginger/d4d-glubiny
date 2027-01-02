@@ -896,11 +896,15 @@ func _make_spikes(c: Vector2i, fixed := false) -> void:
 		var root := Node3D.new()
 		root.position = Vector3(p.x, p.y, p.z)
 		world_root.add_child(root)
-		_mesh_box(root, Vector3(0, 0.02, 0), Vector3(1.6, 0.04, 1.6), (theme["floor"] as Color).darkened(0.35))
+		_mesh_box(root, Vector3(0, 0.02, 0), Vector3(1.6, 0.04, 1.6), Color(0.34, 0.23, 0.15) if call("_cv_on") else (theme["floor"] as Color).darkened(0.35))
 		var spikes := Node3D.new()
 		spikes.position.y = -0.45
 		root.add_child(spikes)
-		for k in range(16):
+		if call("_cv_on"):
+			var sm := MeshInstance3D.new()
+			sm.mesh = CaveProps.spikes()
+			spikes.add_child(sm)
+		for k in range(0 if call("_cv_on") else 16):
 			var sp := _mesh_box(spikes, Vector3(-0.6 + float(k % 4) * 0.4, 0.25, -0.6 + float(k / 4) * 0.4), Vector3(0.07, 0.5, 0.07), Color(0.7, 0.7, 0.72))
 			sp.rotation.y = 0.78
 		if fixed:

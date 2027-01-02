@@ -15,6 +15,9 @@ var _cv_cols: Array = []       # столбики всего этажа: [низ
 var _cv_jobs: Array = []       # [ключ куска, CaveMesh]: стены считаются все сразу, в потоках
 var _cv_bulk := false
 var _cv_boxes := {}            # размер и цвет → сетка коробки
+var _cv_flame_mm: MultiMesh
+var _cv_flame_mat: ShaderMaterial
+var _cv_live := false           # рисованный ли этот этаж: галочку сняли посреди этажа — он остаётся каким построен
 var _cv_env := []              # каким был свет пещеры до нас
 
 func _cv() -> CaveLookDef:
@@ -26,7 +29,7 @@ func _cv() -> CaveLookDef:
 
 # рисованный вид здесь и сейчас. В ровных залах (halls) — свои стены с картинкой
 func _cv_on() -> bool:
-	return not surface and _cv().enabled and not _halls()
+	return not surface and _cv_live and not _halls()
 
 func _cv_smooth() -> bool:
 	return _cv_on() and _vox_walls() and not CFG.grid_cubes
@@ -152,7 +155,7 @@ func _cv_tone(c: Vector2i) -> Array:
 		fc = Color(0.03, 0.025, 0.04)
 	if _tile(c) == CRACK:
 		wc = wc.lightened(0.25)   # хрупкая стена заметно светлее
-	return [wc, fc]
+	return [_cv_soft(wc), _cv_soft(fc)]
 
 # порода стен и пола, сила рисунка
 func _cv_look() -> void:
@@ -175,9 +178,11 @@ func _cv_look() -> void:
 # ───── ТЕМНОТА И СВЕТ ─────
 
 # зовёт _biome_air (12_run.gd) после своего: там цвет тумана биома
-func _cv_air() -> void:
+func _cv_air(floor_new := true) -> void:
 	if env == null:
 		return
+	if floor_new:
+		_cv_live = _cv().enabled and AnimeBuild.on()
 	if _cv_env.is_empty():
 		_cv_env = [env.tonemap_mode, env.tonemap_exposure, env.tonemap_white, env.glow_intensity, env.glow_bloom, env.glow_hdr_threshold,
 			env.fog_depth_begin, env.fog_depth_end, env.fog_depth_curve, lantern.light_energy, lantern.omni_range]
@@ -203,6 +208,22 @@ func _cv_air() -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = d.base_color
 	env.ambient_light_energy = d.base_light
+
+# поменяли настройки в пульте: свет и рисунок камня — сразу, стены и вещи — со следующего этажа
+func _cv_hot() -> void:
+	if surface or not _cv_live:
+		return
+	_cv_look()
+	_cv_air(false)
+
+# вышли на поверхность: фонарь героя — как был
+func _cv_leave() -> void:
+	if _cv_env.is_empty() or not is_instance_valid(player):
+		return
+	lantern_energy = _cv_env[9]
+	for l: Node in player.find_children("Lantern*", "OmniLight3D", true, false):
+		(l as OmniLight3D).light_energy = lantern_energy
+		(l as OmniLight3D).omni_range = _cv_env[10]
 
 # ───── КАМЕРА ─────
 
@@ -259,15 +280,15 @@ func _cam_inside(from: Vector3, off: Vector3, far: float) -> float:
 		t += 0.12 if t < 1.0 else maxf(0.12, gap * 0.8)
 	return far if _cv_free(from + dir * far, gap) else best
 
-# ───── ВЕЩИ ИЗ КОРОБОК ─────
+# ───── ВЕЩИ ─────
 
 # доски, ступени, двери, алтари: скруглённые, с мазками, как постройки наверху
 func _mesh_box(parent: Node3D, pos: Vector3, size: Vector3, col: Color, glow := 0.0) -> MeshInstance3D:
 	var m := super(parent, pos, size, col, glow)
-	if not _cv_on() or not AnimeBuild.on():
+	if not _cv_on():
 		return m
 	if glow > 0.0:
-		m.mesh = AnimeBuild.soft_box(size, 0.06)
+		m.mesh = CaveProps.gem(size) if maxf(size.x, maxf(size.y, size.z)) < minf(size.x, minf(size.y, size.z)) * 1.2 else AnimeBuild.soft_box(size, 0.06)
 		return m
 	var key := [size.snappedf(0.01), col.to_html()]
 	if not _cv_boxes.has(key):
@@ -275,3 +296,148 @@ func _mesh_box(parent: Node3D, pos: Vector3, size: Vector3, col: Color, glow := 
 	m.mesh = _cv_boxes[key]
 	m.material_override = null
 	return m
+
+# модель вместо картинки: картинка остаётся в сцене, но не видна
+func _cv_model(root: Node3D, mesh: ArrayMesh) -> MeshInstance3D:
+	var s := root.get_node_or_null("Sprite") as Sprite3D
+	if s != null:
+		s.set_meta("no_vs", true)
+		s.visible = false
+	var mi := MeshInstance3D.new()
+	mi.name = "Model"
+	mi.mesh = mesh
+	root.add_child(mi)
+	return mi
+
+func _spawn_torch(c: Vector2i, d: Vector2i, col: Color) -> void:
+	super(c, d, col)
+	if not _cv_on() or torch_lights.is_empty():
+		return
+	var root := torch_lights.back().get_parent() as Node3D
+	# стена бугристая: факел — там, где она на самом деле
+	var back := Vector3(d.x, 0, d.y)
+	if _cv_smooth():
+		var at := root.position - back * (CELL * 0.5 - 0.12)
+		var t := 0.3
+		while t < 1.6 and _cv_void(at.x + back.x * t, at.z + back.z * t, at.y - 0.3, at.y + 0.3):
+			t += 0.1
+		root.position = at + back * (t - 0.08)
+	var m := _cv_model(root, CaveProps.torch())
+	m.rotation.y = atan2(-back.x, -back.z)
+	var fire := MultiMeshInstance3D.new()
+	fire.multimesh = _cv_flame()
+	fire.material_override = _cv_flame_mat
+	fire.position = CaveProps.FIRE + Vector3(0, -0.1, 0)
+	fire.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	fire.custom_aabb = AABB(Vector3(-0.6, -0.3, -0.6), Vector3(1.2, 1.8, 1.2))
+	m.add_child(fire)
+
+# пламя факела — то же, что у костра (07f4_fire.gd), только маленькое: два языка и три искры
+func _cv_flame() -> MultiMesh:
+	if _cv_flame_mm == null:
+		_cv_flame_mm = call("_fire_quads", 5)
+		for i in 5:
+			_cv_flame_mm.set_instance_custom_data(i, [Color(0, 0.43, 1), Color(0, 0, 0), Color(2, 0.2, 0.7), Color(2, 0.55, 0.3), Color(2, 0.85, 0.5)][i])
+		_cv_flame_mat = (call("_fire_material") as ShaderMaterial).duplicate()
+		_cv_flame_mat.set_shader_parameter("size", Vector2(0.56, 0.8))
+		_cv_flame_mat.set_shader_parameter("wind", Vector2.ZERO)
+	return _cv_flame_mm
+
+func _spawn_barrel(c: Vector2i, offset := Vector3.ZERO, crate := false, explosive := false) -> bool:
+	if not super(c, offset, crate, explosive):
+		return false
+	if _cv_on():
+		var b: Dictionary = barrels.back()
+		_cv_model(b["node"], CaveProps.crate() if crate else CaveProps.barrel(b["explosive"]))
+	return true
+
+func _spawn_mushrooms(c: Vector2i, col: Color, lit: bool) -> void:
+	if not _cv_on():
+		super(c, col, lit)
+		return
+	var list := []
+	for k in randi_range(3, 6):
+		var hgt := randf_range(0.12, 0.42)
+		list.append([Vector3(randf_range(-0.6, 0.6), 0, randf_range(-0.6, 0.6)), hgt, 0.07 + hgt * randf_range(0.25, 0.4)])
+	var mi := MeshInstance3D.new()
+	mi.mesh = CaveProps.shrooms(list, col)
+	mi.position = _cc(c)
+	world_root.add_child(mi)
+	if lit:
+		var l := OmniLight3D.new()
+		l.position = mi.position + Vector3(0, 0.6, 0)
+		l.light_color = col
+		l.light_energy = 0.8
+		l.omni_range = 4.5
+		world_root.add_child(l)
+
+func _spawn_stalagmite(c: Vector2i, th: Dictionary) -> void:
+	super(c, th)
+	if not _cv_on():
+		return
+	var b := world_root.get_child(-1)
+	for m in b.get_children():
+		if m is MeshInstance3D:
+			_cv_fang(m, (m.mesh as CylinderMesh).height, 0.45, th["cave"], false)
+
+# конус → каменный клык; середина узла остаётся где была. down — висит с потолка
+func _cv_fang(m: MeshInstance3D, high: float, r: float, col: Color, down: bool) -> void:
+	if not _cv_on():
+		return
+	_cv_look()
+	var hub := MeshInstance3D.new()
+	hub.mesh = CaveProps.fang(high, r, int(absf(m.position.x * 7.0 + m.global_position.z * 13.0)) if m.is_inside_tree() else 1, _cv_soft(col), _cv_mat)
+	hub.position.y = high * (0.5 if down else -0.5)
+	if down:
+		hub.rotation.x = PI
+	m.mesh = null
+	m.add_child(hub)
+
+# лестница или лиана. Верёвка — прежняя
+func _cv_climb(cz: Dictionary) -> bool:
+	var kind := String(cz["kind"])
+	if not _cv_on() or kind == "rope":
+		return false
+	var a: Vector2i = cz["a"]
+	var d: Vector2i = cz["dir"]
+	var high: float = snappedf(float(cz["top"]) - float(cz["bottom"]) + 0.6, 0.1)
+	var mi := MeshInstance3D.new()
+	mi.mesh = CaveProps.ladder(high) if kind == "ladder" else CaveProps.vine(high)
+	mi.position = _cc(a) + Vector3(d.x, 0, d.y) * (CELL * 0.5 - 0.1)
+	mi.position.y = float(cz["bottom"])
+	mi.rotation.y = atan2(float(d.x), float(d.y))
+	world_root.add_child(mi)
+	return true
+
+# ступени из камня пола, по четыре на клетку
+func _cv_steps(fl: Dictionary, stone: Color) -> bool:
+	if not _cv_on():
+		return false
+	_cv_look()
+	var cells: Array = fl["cells"]
+	var d: Vector2i = fl["dir"]
+	var top: float = fl["top"]
+	var bot: float = fl["bot"]
+	var fwd := Vector3(d.x, 0, d.y)
+	var start := _cc(cells[0]) - fwd * CELL * 0.5
+	var n := cells.size() * 4
+	var rise := (top - bot) / float(n)
+	var tread := float(cells.size()) * CELL / float(n)
+	var list := []
+	for k in n:
+		var hi := top - rise * (float(k) + 0.5)
+		var lo := top - rise * float((k / 4 + 1) * 4) - 0.5
+		var at := start + fwd * tread * (float(k) + 0.5)
+		var wide := CELL + 0.5      # края уходят в стену
+		var deep := tread + 0.06
+		list.append([Vector3(at.x, (hi + lo) * 0.5, at.z), Vector3(wide, hi - lo, deep) if d.x == 0 else Vector3(deep, hi - lo, wide)])
+	var tone := _cv_soft(stone)
+	var mi := MeshInstance3D.new()
+	mi.mesh = CaveProps.slabs(list, tone.darkened(0.15), tone.lightened(0.04), _cv_mat)
+	world_root.add_child(mi)
+	return true
+
+# цвет биома, приглушённый: рисунок камня сам тёплый и холодный
+func _cv_soft(c: Color) -> Color:
+	var g := c.get_luminance()
+	return Color(g, g, g).lerp(c, _cv().tint)
