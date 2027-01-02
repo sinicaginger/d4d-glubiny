@@ -3,7 +3,7 @@ extends Node3D
 ## СТИХИИ ВСТРЕТИЛИСЬ: пар, капли, ток по воде. Только рисует; когда и где — scripts/dungeon/12z9n_mix.gd.
 ## Всё создано заранее и берётся по кругу. Шейдеры видеокарта готовит под экраном загрузки (warm_list → _fx_list в 12z9n).
 
-const COUNT := {"steam": 12, "drops": 14, "current": 4}
+const COUNT := {"steam": 18, "drops": 22, "current": 4}
 const PUFFS := 16
 const DROPS := 44
 
@@ -60,6 +60,10 @@ func _take(kind: String, at: Vector3, life: float, set_: Dictionary) -> void:
 func steam(at: Vector3, size: float, k := 1.0, life := 1.7, grey := 0.0) -> void:
 	var c := Color.WHITE.lerp(Color(0.42, 0.4, 0.4), grey) * lum
 	_take("steam", at, life, {"size": size, "rise": 1.3 + size * 1.2, "life": life, "amount": 1.0, "tint": Color(c.r, c.g, c.b, 0.27 * k)})
+
+## пыльца: золотистое облачко, оседает
+func dust(at: Vector3, size: float, k := 1.0) -> void:
+	_take("steam", at - Vector3(0, size * 0.3, 0), 1.5, {"size": size, "rise": 0.25, "life": 1.5, "amount": 1.0, "tint": Color(0.93 * lum, 0.9 * lum, 0.52 * lum, 0.3 * k)})
 
 ## брызги во все стороны; tall > 0 — капли стекают с мокрого
 func drops(at: Vector3, radius: float, k := 1.0, speed := 3.0, tall := 0.0) -> void:

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="GuideTipDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/guide_tip_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+moment = 21
+times = 2
+gap = 5.0
+text = "Оружие подхватило стихию погибшего рядом врага"
+topic = "Бой"
+title = "Стихия на оружии"
+note = "Враг, погибая, выплёскивает свою стихию. Простое оружие рядом подхватывает её ненадолго: после уголька клинок горит и сильнее бьёт земных, после слизня он мокрый и гасит огненных. Взмах сквозь огонь тоже поджигает клинок, а вода его гасит. Оружие со своей стихией остаётся как было."
+state = "blade"
