@@ -7,6 +7,8 @@ uniform sampler2D bump : hint_normal, filter_linear_mipmap_anisotropic;
 uniform sampler2D mask : filter_linear_mipmap, hint_default_black;
 uniform vec4 mod = vec4(1.0);          // вспышка от удара, таяние
 uniform vec3 dye = vec3(1.0);          // во сколько раз выбранный цвет отличается от нарисованного
+uniform vec3 dye2 = vec3(1.0);         // то же для синих мест топотуна: крылья, хохол, хвост
+uniform float two = 0.0;               // 1 — на фигуре две краски: светлые перья — dye, синие — dye2
 uniform float swap = 0.0;               // 1 — красное и синее меняются местами: синее пламя
 uniform float soft = 0.06;
 uniform float rim = 0.35;
@@ -47,7 +49,7 @@ void fragment() {
 	vec3 t = texture(tex, UV).rgb;
 	vec3 k = texture(mask, UV).rgb;
 	t = mix(t, t.bgr, swap * k.r);
-	t *= mix(vec3(1.0), dye, k.r);
+	t *= mix(vec3(1.0), mix(dye, dye2, two * smoothstep(0.0, 0.12, t.b - t.r)), k.r);
 	t = pow(min(t, vec3(1.0)), vec3(0.86));     // цвета в игре гуще, чем на рисунке
 	NORMAL_MAP = texture(bump, UV).xyz;
 	NORMAL_MAP_DEPTH = bump_k;

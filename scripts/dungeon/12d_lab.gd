@@ -135,6 +135,8 @@ func _anime_show(nm: String) -> void:
 		_mob3d_forget()
 		for e: Dictionary in enemies:
 			_mob3d_redo(e)
+	if nm in ["friends", "things", "look", "rim", "soft"]:
+		call("_bird_restyle")
 	if nm in ["friends", "look", "rim", "soft"]:
 		BirdLook._toon = null
 		CreatureLook.forget()

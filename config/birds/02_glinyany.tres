@@ -4,13 +4,12 @@
 
 [resource]
 script = ExtResource("1")
-title = "Глиняный топотун"
+title = "Рассветный топотун"
 size = 1.1
 speed = 0.95
 jump = 1.1
-feather = Color(0.66, 0.36, 0.26, 1)
-stripe = Color(0.42, 0.2, 0.17, 1)
-belly = Color(0.93, 0.85, 0.74, 1)
-accent = Color(0.18, 0.55, 0.56, 1)
-beak = Color(0.24, 0.24, 0.3, 1)
-legs = Color(0.33, 0.28, 0.3, 1)
+feather = Color(1, 0.79, 0.6, 1)
+wing = Color(0.13, 0.5, 0.78, 1)
+stripe = Color(0.13, 0.5, 0.78, 1)
+belly = Color(1, 0.92, 0.8, 1)
+accent = Color(0.5, 0.86, 0.95, 1)
