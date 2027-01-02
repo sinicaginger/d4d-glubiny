@@ -965,6 +965,7 @@ func _gen_surface_hm(rock: PackedFloat32Array) -> void:
 	var sandy := PackedByteArray()   # не 255 — клетка среди дюн
 	if not dunes.is_empty():
 		sandy = dunes["own"]
+	_plat_trim()
 	var led_p := wd.peak_ledge
 	var led_c := wd.cliff_height
 	var led_m := wd.mountain_ledge
@@ -1026,6 +1027,7 @@ func _gen_surface_hm(rock: PackedFloat32Array) -> void:
 			var p := Vector2(float(i) * HM_RES, float(j) * HM_RES)
 			var t := clampf((p.distance_to(vc) - vrm * 0.75) / (vrm * 0.25), 0.0, 1.0)
 			surf_hm[j * surf_hn + i] = lerpf(wd.village_height if valley.z <= 0.0 else valley_home, surf_hm[j * surf_hn + i], t)
+	_bsn_round_hm(k)
 	_mount_roads_make(floor_h, rock)   # подъёмы на горы (07h_mountain_roads.gd)
 	_fable_link()   # перешейки между отрезанными кусками суши (07f6_fable.gd)
 	_hill_raise()   # гора под деревней и берег у края карты (world «Деревня на горе»)
@@ -6172,6 +6174,12 @@ func _surf_reach_fill() -> void:
 
 func _plat_reach() -> void:
 	pass       # → 07f6c_basins.gd
+
+func _plat_trim() -> void:
+	pass
+
+func _bsn_round_hm(_k: int) -> void:
+	pass
 
 func _plat_lift(_o: PackedFloat32Array, _y0: int, _y1: int, _k: int) -> void:
 	pass

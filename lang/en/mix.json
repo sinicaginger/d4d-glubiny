@@ -38,5 +38,11 @@
 	"%s делится стихией: %s": "%s shares an element: %s",
 	"ещё одно место: %d / %d": "one more place: %d / %d",
 	"ток в воде": "current in the water",
-	"Рядом": "Beside you"
+	"Рядом": "Beside you",
+	"Оружие подхватило стихию погибшего рядом врага": "The weapon caught the element of a foe that fell nearby",
+	"Стихия на оружии": "Element on a weapon",
+	"Враг, погибая, выплёскивает свою стихию. Простое оружие рядом подхватывает её ненадолго: после уголька клинок горит и сильнее бьёт земных, после слизня он мокрый и гасит огненных. Взмах сквозь огонь тоже поджигает клинок, а вода его гасит. Оружие со своей стихией остаётся как было.": "A falling foe spills its element. A plain weapon nearby holds it for a short while: after an ember the blade burns and hits earth foes harder, after a slime it is wet and puts out fire foes. A swing through flames also lights the blade, and water puts it out. A weapon with its own element stays as it was.",
+	"Пыльца вспыхивает от огня": "Pollen flares up in fire",
+	"Пыльца": "Pollen",
+	"Земные враги и друзья осыпают пыльцой. От огня она вспыхивает, и огонь достаётся всем, кто рядом. Мокрого пыльца держит корнями, если рядом друзья воды и земли.": "Earth foes and friends shed pollen. It flares up in fire, and the flames reach everyone nearby. With water and earth friends around, it roots the wet in place."
 }

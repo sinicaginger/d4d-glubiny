@@ -327,15 +327,18 @@ func _mat_drop(kind: String, pos: Vector3) -> void:
 
 # в высокой траве полено не видно: нужное для цели само тянется к герою
 func _update_pickups(delta: float) -> void:
-	if _bgl_on() and not _bgl.is_empty() and not driving and not riding:
+	if not _pulls_itself() and _bgl_on() and not _bgl.is_empty() and not driving and not riding:
 		var feet := player.global_position - Vector3(0, 0.6, 0)
 		for pk: Dictionary in pickups:
 			if pk["kind"] != "item" or float(pk["t"]) > 0.0 or bool(pk.get("thrown", false)) or pk.has("full_warned") or not is_instance_valid(pk["node"]):
 				continue
 			var n: Node3D = pk["node"]
-			if n.global_position.distance_squared_to(feet) < 36.0 and (_bgl["needs"] as Array).any(func(w: Dictionary) -> bool: return w["id"] == String((pk["item"] as Dictionary).get("id", ""))):
+			if n.global_position.distance_squared_to(feet) < 36.0 and _bgl_wants(pk):
 				n.global_position = n.global_position.move_toward(feet, 8.0 * delta)
 	super(delta)
+
+func _bgl_wants(pk: Dictionary) -> bool:
+	return pk["kind"] == "item" and _bgl_on() and not _bgl.is_empty() and (_bgl["needs"] as Array).any(func(w: Dictionary) -> bool: return w["id"] == String((pk["item"] as Dictionary).get("id", "")))
 
 func _bgl_screen(p: Vector3) -> Vector2:
 	return cam.unproject_position(p) / get_viewport().get_visible_rect().size * _bgl_ui.size

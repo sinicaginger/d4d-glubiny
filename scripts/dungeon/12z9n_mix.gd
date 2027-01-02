@@ -650,6 +650,7 @@ var _mg_lamp: OmniLight3D
 var _mg_step := 0.0
 var _mg_dirty := false       # карту травы пора нарисовать ещё раз
 var _mg_root: Node3D
+var _mg_wind := Vector2.ZERO      # куда дует, длина не больше 1
 static var _mg_tex: GradientTexture2D
 
 func _mg_key(p: Vector3) -> Vector2i:
@@ -706,7 +707,13 @@ func _mg_put(k: Vector2i, gen: int) -> void:
 	var n := Node3D.new()
 	_mg_root.add_child(n)
 	n.global_position = p
-	for i in 2:
+	if _flame_alive():      # не по клеточкам: каждый клочок чуть в стороне и своего роста
+		var o := Vector3(randf_range(-0.35, 0.35), 0, randf_range(-0.35, 0.35))
+		o.y = _surf_raw(p.x + o.x, p.z + o.z) - p.y
+		var bed := FlameBed.ground(randf_range(0.65, 1.15))
+		n.add_child(bed)
+		bed.position = o
+	for i in 0 if _flame_alive() else 2:
 		var o := Vector3(randf_range(-0.45, 0.45), 0, randf_range(-0.45, 0.45))
 		o.y = _surf_raw(p.x + o.x, p.z + o.z) - p.y - 0.05
 		_flame(n, o, randf_range(0.42, 0.68))
@@ -797,7 +804,7 @@ func _mg_tick(dt: float) -> void:
 				_alert(e)
 		if int(c["gen"]) < m.grass_far:
 			for o: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-				if randf() < m.grass_run * 0.6:
+				if randf() < m.grass_run * 0.6 * (1.0 + 0.9 * Vector2(o).dot(_mg_wind)):      # по ветру бежит охотнее
 					_mg_put(k + o, int(c["gen"]) + 1)
 		if int(c["gen"]) < m.grass_far and randf() < 0.12:      # дерево рядом занимается от травы
 			var tr := _spark_tree(at + Vector3(0.5, 0, 0), at - Vector3(0.5, 0, 0))
@@ -848,7 +855,7 @@ func _mg_draw() -> void:
 	var o := Vector2(_mg_key(player.global_position)) * MG - Vector2.ONE * MG_SIDE * 0.5
 	o = (o / 2.0).round() * 2.0
 	if _mg_img == null:
-		_mg_img = Image.create(MG_PX, MG_PX, false, Image.FORMAT_L8)
+		_mg_img = Image.create(MG_PX, MG_PX, false, Image.FORMAT_RG8)
 		_mg_map = ImageTexture.create_from_image(_mg_img)
 	_mg_img.fill(Color.BLACK)
 	var px := MG_SIDE / float(MG_PX)
@@ -857,11 +864,12 @@ func _mg_draw() -> void:
 		if q.x < -2.0 or q.y < -2.0 or q.x > MG_PX + 2.0 or q.y > MG_PX + 2.0:
 			continue
 		var full := 1.0 if _mg_ash.has(k) else 1.0 - clampf(float(_mg[k]["t"]) / _mix().grass_time, 0.0, 1.0)
+		var hot := 0.0 if _mg_ash.has(k) or not _flame_alive() else float(_mg[k]["k"])      # кончики травы тлеют
 		for y in range(maxi(0, int(q.y) - 2), mini(MG_PX, int(q.y) + 4)):
 			for x in range(maxi(0, int(q.x) - 2), mini(MG_PX, int(q.x) + 4)):
-				var v := full * clampf(2.3 - Vector2(x + 0.5, y + 0.5).distance_to(q) * 0.8, 0.0, 1.0)
-				if v > _mg_img.get_pixel(x, y).r:
-					_mg_img.set_pixel(x, y, Color(v, v, v))
+				var near := clampf(2.3 - Vector2(x + 0.5, y + 0.5).distance_to(q) * 0.8, 0.0, 1.0)
+				var was := _mg_img.get_pixel(x, y)
+				_mg_img.set_pixel(x, y, Color(maxf(was.r, full * near), maxf(was.g, hot * near), 0.0))
 	_mg_map.update(_mg_img)
 	_sg_blade_mat.set_shader_parameter("burn_t", _mg_map)
 	_sg_blade_mat.set_shader_parameter("burn_at", Vector3(o.x, o.y, MG_SIDE))
