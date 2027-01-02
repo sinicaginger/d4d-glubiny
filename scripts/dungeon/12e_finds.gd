@@ -690,7 +690,7 @@ func _spring_use() -> void:
 
 # ── упавшая звезда ──
 func _star_tick(delta: float) -> void:
-	var night := _is_night()
+	var night := _is_night() and not _dread_hush()
 	if night and not _star_night:
 		_star_left = 0
 		for d: FindDef in _find_defs():

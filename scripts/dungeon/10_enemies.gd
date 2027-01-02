@@ -913,12 +913,16 @@ func _hit_enemy(e: Dictionary, base: float, dir: Vector3, push: float, stun := 0
 		player_hp = minf(max_hp, player_hp + dmg * lifesteal)
 	_flash_enemy(e)
 	var en: Node3D = e["node"]
-	var top := float(e["h"]) + float(e["y"])
-	_dmg_popup(en.global_position + Vector3(0, top - float(e["y"]), 0), str(int(round(dmg))) + ("!" if is_crit else ""),
-		Color(1.0, 0.8, 0.2) if is_crit else Color.WHITE)
+	_dmg_show(e, dmg, is_crit, elem)
 	_burst(en.global_position + Vector3(0, float(e["h"]) * 0.5, 0), e["base_color"], 5)
 	focus_enemy = e
 	focus_t = 4.0
+
+func _dmg_show(_e: Dictionary, _dmg: float, _is_crit: bool, _elem: String) -> void:
+	pass   # → 13g_damage_numbers.gd
+
+func _dmg_friend(_at: Vector3, _dmg: float) -> void:
+	pass   # → 13g_damage_numbers.gd
 
 func _ans_stagger() -> float:
 	return 1.0   # → 11a4_moves.gd
