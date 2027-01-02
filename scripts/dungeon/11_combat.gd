@@ -599,7 +599,7 @@ func _take_item(pk: Dictionary) -> bool:
 	if String(item.get("slot", "")) == "mat":
 		_quest_hud()
 	_popup((pk["node"] as Node3D).global_position + Vector3(0, 0.9, 0), "+ " + _iname(item), RARITY_COLORS[int(item.get("rarity", 0))])
-	Audio.play("pickup", player.global_position)
+	_pick_sound("pickup", player.global_position)
 	if CFG.log_pickups:
 		_log("Подобрано: " + _iname(item), RARITY_COLORS[int(item.get("rarity", 0))])
 	var n: Node3D = pk["node"]
@@ -613,6 +613,10 @@ func _take_item(pk: Dictionary) -> bool:
 	cur_interact = {}
 	_recalc()
 	return true
+
+# звук подбора: "pickup" или "gold". С нотами — 13g_juicy.gd
+func _pick_sound(id: String, at: Vector3) -> void:
+	Audio.play(id, at)
 
 func _update_pickups(delta: float) -> void:
 	var pp := player.global_position
@@ -660,7 +664,7 @@ func _update_pickups(delta: float) -> void:
 				sv["gold"] = int(sv["gold"]) + a
 				run_gold += a
 				gold_flash = 0.4
-				Audio.play("gold", n.global_position)
+				_pick_sound("gold", n.global_position)
 				_popup(n.global_position + Vector3(0, 0.8, 0), "+%d зол." % a, Color(1.0, 0.85, 0.3))
 				if CFG.log_pickups:
 					_log_sum("gold", a, "Золото: +%d", Color(1.0, 0.85, 0.3))
@@ -730,6 +734,10 @@ func _near_things() -> void:
 			if d < NEAR_IT:
 				_near_it.append(it)
 
+# вещь сама прилетит (13g_juicy.gd): «[E] Подобрать» ни к чему
+func _comes_itself(_it: Dictionary) -> bool:
+	return false
+
 func _find_interact() -> Dictionary:
 	if driving:
 		return call("_car_prompt")
@@ -751,7 +759,7 @@ func _find_interact() -> Dictionary:
 			continue
 		d.y = 0.0
 		var dist := maxf(0.0, d.length() - (float(call("_car_reach", it)) if big else 0.0))
-		if dist > 2.6:
+		if dist > 2.6 or k == "item" and _comes_itself(it):
 			continue
 		var dt := look.dot(d.normalized()) if dist > 0.01 else 1.0
 		if dt < 0.55 and dist > 1.2 and not big and k != "crystal":   # к машине лицом стоять не нужно, под кристаллом тоже

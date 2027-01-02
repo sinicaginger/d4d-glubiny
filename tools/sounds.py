@@ -353,6 +353,12 @@ def things():
 
 # ───── фон: круги по 32–48 с ─────
 
+def loot():
+    """добыча: одна нота, высоту меняет игра (13g_juicy.gd), и перелив для редкой вещи"""
+    f = 523.25   # до второй октавы
+    save("sfx", "loot_note", room(mix((bell(.7, f, .16), .8, 0), (tone(.25, f * 4, dec=.03), .12, 0)), .5, .12, 5000), peak=-8)
+    save("sfx", "loot_rare", room(mix(*[(bell(1.6, f * 2 ** (s / 12), .45), .5, i * .075) for i, s in enumerate((7, 12, 16, 19, 24))]), 1.4, .35, 5000), peak=-8)
+
 def wind(sec, lo, hi, gust=5.0, whistle=0.0):
     """ветер: шум, полоса которого ползёт между lo и hi вместе с порывами"""
     n = int(sec * SR)
@@ -484,6 +490,6 @@ if __name__ == "__main__":
     if SRC is None or not SRC.is_dir():
         sys.exit(__doc__)
     only = sys.argv[2:]   # назвать части (steps, hero…) — пересобрать лишь их
-    for part in [globals()[x] for x in only + ["credits"]] if only else (steps, hero, fight, things, places, credits):
+    for part in [globals()[x] for x in only + ["credits"]] if only else (steps, hero, fight, things, loot, places, credits):
         part()
     print(len(used), "звуков →", OUT)
