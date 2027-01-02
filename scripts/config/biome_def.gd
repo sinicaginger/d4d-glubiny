@@ -21,6 +21,9 @@ extends Resource
 @export var floor_texture: Texture2D
 @export var ceiling_texture: Texture2D
 
+## порода стен в рисованных пещерах (config/cliffs). Пусто — общая, из config/cave_look.tres
+@export var rock_look: CliffLookDef
+
 @export_group("Мир")
 @export_enum("вода", "лава", "кислота", "пустота", "чернила") var liquid := "вода"
 ## высота потолка обычного зала, м (0 = как обычно, 3.6). Пещеры меняются в той же пропорции, коридоры — нет
@@ -70,7 +73,7 @@ func to_dict() -> Dictionary:
 	var d := {"id": id, "name": title, "wall": wall_color, "floor": floor_color, "light": light_color, "fog": fog_color,
 		"glow": glow_color, "pit": liquid_color, "pn": liquid, "mobs": mobs.duplicate(), "boss": boss,
 		"boss_name": boss_title, "boss_look": boss_look, "halls": halls, "own_air": own_air, "own_light": own_light, "elite": elite, "boss_hp": boss_hp, "wall_tex": wall_texture, "floor_tex": floor_texture,
-		"ceil_tex": ceiling_texture,
+		"ceil_tex": ceiling_texture, "rock": rock_look,
 		"rooms_f": [_ids(rooms_floor_1), _ids(rooms_floor_2), _ids(rooms_floor_3)],
 		"prefabs_f": [_paths(prefabs_floor_1), _paths(prefabs_floor_2), _paths(prefabs_floor_3)]}
 	if ceiling_height > 0.0:

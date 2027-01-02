@@ -1,9 +1,11 @@
 [gd_resource type="Resource" script_class="BiomeDef" format=3 uid="uid://faivmjgjvajm"]
 
 [ext_resource type="Script" uid="uid://beydfb64c3f1j" path="res://scripts/config/biome_def.gd" id="1_grg0j"]
+[ext_resource type="Resource" path="res://config/cliffs/11_paint_facets_moss.tres" id="rock"]
 
 [resource]
 script = ExtResource("1_grg0j")
+rock_look = ExtResource("rock")
 id = "forest"
 title = "Лес Тёмных Грёз"
 wall_color = Color(0.17, 0.27, 0.13, 1)
