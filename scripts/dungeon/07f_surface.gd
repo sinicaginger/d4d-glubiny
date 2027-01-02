@@ -1486,6 +1486,7 @@ func _surface_env(on: bool) -> void:
 	var wd := _wdef()
 	var we := _world_env_node()
 	if on:
+		_cv_leave()
 		if not _surf_on and we != null:
 			_dg_cattr = we.camera_attributes
 		if not _surf_on and cam != null:
