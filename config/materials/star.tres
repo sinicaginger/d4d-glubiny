@@ -13,4 +13,4 @@ value = 20
 quests = false
 drop_from = Array[String](["golem", "ogre", "frosthorn", "icewarden", "sand_guard"])
 drop_chance = 0.12
-where_text = "жилы у логов, хозяева зон и каменные великаны"
+where_text = "светящиеся жилы там, где опаснее всего; хозяева зон"

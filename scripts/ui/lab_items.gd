@@ -101,7 +101,9 @@ static func _for_land(g: Node, tier: int, f: Callable) -> Dictionary:
 		lv = maxi(lv, g._gear().foe_level[tier])
 	var was: int = g.floor_level
 	g.floor_level = maxi(1, lv)
+	g._up_made = true      # из пульта — готовой силы, а не сырой находкой
 	var it: Dictionary = f.call()
+	g._up_made = false
 	g.floor_level = was
 	return it
 
