@@ -5,13 +5,15 @@ extends "res://scripts/dungeon/12z9n2_pals.gd"
 # Живой огонь — scripts/common/flame_bed.gd.
 
 var _mxb_t := 0.0
+var _mxb_mat: ShaderMaterial              # плёнка стихии на клинке
+var _mxb_on: MeshInstance3D               # на чём она сейчас
 var _mxb_beds: Array[FlameBed] = []      # огонь на клинке
 
 func _flame_alive() -> bool:
 	return _mix().fire_alive and _fire_def().fire
 
 func _fx_list() -> Array:
-	return super() + FlameBed.warm_list()
+	return super() + FlameBed.warm_list() + [["res://shaders/elem_blade.gdshader", BoxMesh.new()]]
 
 # ───── СМЕШАННЫЕ СТАИ ─────
 
@@ -64,7 +66,7 @@ func _mx_one(e: Dictionary, k: int) -> void:
 	super(e, k)
 	if (_mx_beat + k) % 2 == 0 and _mix().rub > 0.0 and bool(e["aggro"]) and _mx_live(e):
 		_mx_rub(e)
-	if float(e.get("mx_dust", -1.0)) > _t and (_mx_beat + k) % 4 == 0 and _mx_at(e).distance_squared_to(player.global_position) < 625.0:
+	if float(e.get("mx_dust", -1.0)) > _t and _mxn.has(1) and (_mx_beat + k) % 4 == 0 and _mx_at(e).distance_squared_to(player.global_position) < 625.0:
 		_mx_fx().dust(_mx_mid(e), float(e["rad"]) + 0.25, 0.45)
 
 func _mx_rub(e: Dictionary) -> void:
@@ -85,6 +87,47 @@ func _mx_rub(e: Dictionary) -> void:
 				if _el_foe(o) != 4 and (_mx_wet(o) or _mx_made(o) in [MixDef.METAL, MixDef.JELLY]):
 					_mx_storm(o, float(e["dmg"]) * 0.5, 2)
 		return
+
+# ───── ВИДНО ТО, ЧТО ПРИГОДИТСЯ ─────
+
+var _mxn := {}      # стихии, которые сейчас под рукой: оружие, друзья, враги рядом, горящая трава. 5 — мороз
+
+func _mxn_look() -> void:
+	_mxn.clear()
+	_mxn[_el_item(_weapon())] = true
+	_mxn[_mx_lent("")] = true
+	for el: int in _mx_team:
+		_mxn[el] = true
+	if not _mg.is_empty():
+		_mxn[1] = true
+	if _clim < -0.01 or _fr.any(_mx_icy) or _mx_cold_hit("ice"):
+		_mxn[5] = true
+	for e: Dictionary in enemies:
+		if _mx_live(e) and _mx_at(e).distance_squared_to(player.global_position) < 225.0:
+			_mxn[_el_foe(e)] = true
+			if float(e["burn_t"]) > 0.0:
+				_mxn[1] = true
+
+# мокрый: не загорится, током больнее, на морозе замёрзнет. Никого из них рядом — и капать незачем
+func _mx_wet_shown() -> bool:
+	return _mxn.has(1) or _mxn.has(4) or _mxn.has(5)
+
+# оружие держит стихию — значок тех, кого она бьёт сильнее, дышит
+func _plate_update(e: Dictionary, pp: Vector3, delta: float) -> void:
+	super(e, pp, delta)
+	var s: Variant = e.get("el_pic")
+	if is_instance_valid(s):
+		var on := _mx_lend_t > _t and _mx_plain() and ElementsDef.beats(_mx_lent("")) == _el_foe(e)
+		(s as Sprite3D).scale = Vector3.ONE * (1.2 + 0.12 * sin(_t * 5.0) if on else 1.0)
+
+# мокрого огонь берёт хуже: видно паром
+func _hurt_player(amount: float, from_pos: Vector3, src: Dictionary = {}, blockable := true) -> void:
+	var was := player_hp
+	super(amount, from_pos, src, blockable)
+	if player_hp < was and _mx_on() and _mx_hero_wet():
+		var e := _mx_who(src)
+		if not e.is_empty() and is_instance_valid(e["node"]) and _el_foe(e) == 1:
+			_mx_fx().steam(player.global_position + _look_flat() * 0.3, 0.4, 0.5, 1.0)
 
 # ───── ПЫЛЬЦА ─────
 
@@ -151,8 +194,6 @@ func _mx_last(e: Dictionary, el: int, at: Vector3) -> void:
 			2:
 				_mx_fx().drops(at, float(e["rad"]), 1.0, 5.0)
 				_mg_wash(low, m.burst_r)
-				if at.distance_to(player.global_position) < 2.2:
-					_mx_hero = maxf(_mx_hero, _t + m.wet_time * 0.5)
 			3:
 				_mx_fx().dust(at, m.burst_r * 0.55, 1.0)
 			4:
@@ -200,6 +241,8 @@ func _mx_catch(el: int) -> void:
 
 func _mx_hero_tick() -> void:
 	super()
+	if _mx_beat % 2 == 0:
+		_mxn_look()
 	var on := _mx_lent("") if _mx_plain() else 0
 	if on == 1 and (_mx_hero_in() or _mx_raw > 0.5 and _rain_cover(player.global_position) == 0):      # вода гасит огонь на клинке
 		_mx_lend_t = -1.0
@@ -212,7 +255,7 @@ func _mx_hero_tick() -> void:
 		elif _mx_hot(player.global_position + _look_flat() * 1.1 - Vector3(0, 0.5, 0), 0.7):
 			_mx_catch(1)
 
-func _fr_tick(delta: float) -> void:
+func _aim_frame(delta: float) -> void:      # оружие уже встало в руку
 	super(delta)
 	_mx_blade_look(delta)
 
@@ -233,36 +276,27 @@ func _mx_blade_look(delta: float) -> void:
 	var mi := _mx_blade_mesh() if el > 0 else null
 	if mi == null:
 		el = 0
+	var hand_on := mi != null and mi.get_parent().name == "WeaponHand"      # за спиной остаётся только плёнка: с героя ничего не сыплется
 	var left := clampf((_mx_lend_t - _t) / 2.0, 0.0, 1.0)      # последние две секунды слабеет
 	for i in 3:
 		if el == 1 and _mxb_beds.size() <= i:
-			_mxb_beds.append(FlameBed.blade(0.3 - 0.05 * i))
+			_mxb_beds.append(FlameBed.blade(0.42 - 0.06 * i))
 			world_root.add_child(_mxb_beds[i])
 		if _mxb_beds.size() > i:
 			if not is_instance_valid(_mxb_beds[i]):
 				_mxb_beds.clear()
 				break
-			_mxb_beds[i].visible = el == 1
-	if el == 0:
+			_mxb_beds[i].visible = el == 1 and hand_on
+	_mxb_film(mi, el, left)
+	if el == 0 or not hand_on:
 		return
-	var box := mi.mesh.get_aabb()
-	# клинок тянется по длинной оси; рукоять ближе к руке
-	var half := Vector3.ZERO
-	if box.size.z < box.size.x * 0.8 and absf(box.size.x - box.size.y) < box.size.x * 0.35:      # модель с иконки лежит по диагонали
-		half = Vector3(box.size.x, box.size.y, 0) * 0.45
-	else:
-		half[box.size.max_axis_index()] = box.size[box.size.max_axis_index()] * 0.47
-	var mid := box.get_center()
-	var a := mi.global_transform * (mid + half)
-	var b := mi.global_transform * (mid - half)
-	var hand := (mi.get_parent() as Node3D).global_position
-	if a.distance_to(hand) < b.distance_to(hand):
-		var c := a
-		a = b
-		b = c
+	var b := (mi.get_parent() as Node3D).global_position
+	var a := mi.global_transform * _mxb_tip(mi, b)
 	if el == 1:
 		for i in _mxb_beds.size():
-			_mxb_beds[i].global_position = a.lerp(b, 0.04 + 0.22 * i)
+			if _mxb_beds[i].get_parent() != mi:      # едет вместе с клинком: во взмахе не отстаёт
+				_mxb_beds[i].reparent(mi, false)
+			_mxb_beds[i].global_transform = Transform3D(Basis.IDENTITY, a.lerp(b, 0.04 + 0.22 * i))
 			_mxb_beds[i].heat(left)
 		return
 	_mxb_t -= delta
@@ -271,14 +305,44 @@ func _mx_blade_look(delta: float) -> void:
 	var p := a.lerp(b, randf() * 0.6)
 	match el:
 		2:
-			_mxb_t = 0.16
-			_mx_fx().drops(p, 0.06, 0.12 * left + 0.05, 0.7)
+			_mxb_t = randf_range(0.5, 1.1)
+			_mx_fx().drip(a if a.y < b.y else a.lerp(b, randf() * 0.5))
 		3:
 			_mxb_t = 0.3
 			_mx_fx().dust(p, 0.16, 0.55 * left)
-		4:
-			_mxb_t = randf_range(0.08, 0.2)
-			SPARK.shoot(_mx_fx(), a.lerp(b, randf() * 0.25), a.lerp(b, randf_range(0.35, 0.7)), _elm().color(4).lerp(Color.WHITE, 0.6))
+
+# кончик клинка: самая далёкая от руки точка модели. Ищется один раз на модель
+var _mxb_tip_of: Mesh
+var _mxb_tip_at := Vector3.ZERO
+func _mxb_tip(mi: MeshInstance3D, hand: Vector3) -> Vector3:
+	if _mxb_tip_of != mi.mesh:
+		_mxb_tip_of = mi.mesh
+		var h := mi.global_transform.affine_inverse() * hand
+		var far := -1.0
+		for v: Vector3 in mi.mesh.get_faces():
+			var q := v.distance_squared_to(h)
+			if q > far:
+				far = q
+				_mxb_tip_at = v
+	return _mxb_tip_at
+
+# плёнка стихии: не трогает чужую накладку (заряд удара)
+func _mxb_film(mi: MeshInstance3D, el: int, k: float) -> void:
+	if is_instance_valid(_mxb_on) and _mxb_on != mi and _mxb_on.material_overlay == _mxb_mat:
+		_mxb_on.material_overlay = null
+	_mxb_on = mi
+	if mi == null:
+		return
+	if _mxb_mat == null:
+		_mxb_mat = ShaderMaterial.new()
+		_mxb_mat.shader = load("res://shaders/elem_blade.gdshader")
+		_mxb_mat.render_priority = 2      # материал клинка сам полупрозрачный: без этого рисуется поверх плёнки
+	_mxb_mat.set_shader_parameter("el", el)
+	_mxb_mat.set_shader_parameter("tint", _elm().color(el).lerp(Color.WHITE, 0.35))
+	_mxb_mat.set_shader_parameter("k", k)
+	_mxb_mat.set_shader_parameter("lum", _mx_fx().lum)
+	if mi.material_overlay == null:
+		mi.material_overlay = _mxb_mat
 
 # значок стихии на ячейке, пока она на оружии
 func _fill_slot(w: Dictionary, it: Dictionary, sel := false) -> void:

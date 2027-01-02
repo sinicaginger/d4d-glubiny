@@ -11,6 +11,7 @@ uniform float tall = 0.0;      // с какой высоты стекает
 uniform float amount = 1.0;
 uniform float seed = 0.0;
 uniform float lum = 1.0;
+uniform float thin = 1.0;      // тоньше обычного (×)
 
 varying float power;
 
@@ -31,7 +32,7 @@ void vertex() {
 	vec4 v4 = VIEW_MATRIX * MODEL_MATRIX * vec4(p, 1.0);
 	vec3 along = mat3(VIEW_MATRIX) * now;
 	vec2 up = length(along.xy) > 0.01 ? normalize(along.xy) : vec2(0.0, 1.0);
-	float w = mix(0.012, 0.034, c * c) * (power > 0.0 ? 1.0 : 0.0);
+	float w = mix(0.009, 0.022, c * c) * thin * (power > 0.0 ? 1.0 : 0.0);
 	float l = w * (1.3 + length(now) * 0.75);
 	v4.xy += vec2(up.y, -up.x) * (UV.x - 0.5) * 2.0 * w + up * (UV.y - 0.5) * 2.0 * l;
 	POSITION = PROJECTION_MATRIX * v4;
