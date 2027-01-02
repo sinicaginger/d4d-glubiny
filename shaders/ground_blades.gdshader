@@ -7,6 +7,8 @@ render_mode cull_disabled, skip_vertex_transform;
 global uniform vec4 far_lift;   // w — с какой высоты лежит снег (far_haze.gdshaderinc)
 uniform sampler2D heights : filter_nearest, repeat_disable;   // высоты земли, шаг 0.5 м
 uniform sampler2D no_grass : filter_linear, repeat_disable;   // 1 — пол домов и пещер
+uniform sampler2D burn_t : filter_linear, repeat_disable, hint_default_black;   // выгоревшая трава (12z9n_mix.gd): квадрат земли вокруг пожара
+uniform vec3 burn_at = vec3(0.0);                             // его угол и сторона, м; сторона 0 — ничего не горело
 uniform sampler2D blade_map : source_color, filter_linear, repeat_disable;   // цвет травинок биома, a — высота / 4
 uniform float amount = 1.0;        // окно «Настройки» → «Трава и цветы»
 uniform float far_m = 56.0;
@@ -148,12 +150,18 @@ void vertex() {
 		ok *= 1.0 - smoothstep(far_lift.w - 4.0, far_lift.w, y);
 		ok *= smoothstep(rock_cos - 0.02, rock_cos + 0.08, n.y);
 		ok *= step(textureLod(no_grass, (p + 0.25) / road_px.x, 0.0).r, 0.02);
+		float burn = 0.0;
+		if (burn_at.z > 0.0) {
+			vec2 bq = (p - burn_at.xy) / burn_at.z;
+			burn = textureLod(burn_t, bq, 0.0).r * step(0.0, bq.x) * step(0.0, bq.y) * step(bq.x, 1.0) * step(bq.y, 1.0);
+			ok *= 1.0 - smoothstep(0.45, 0.8, burn + r3 * 0.2);
+		}
 		ok *= step(0.5, p.x) * step(0.5, p.y) * step(p.x, map_m - 0.5) * step(p.y, map_m - 0.5);
 		float lush = textureLod(noise_t, p / height_patch, 0.0).r;
 		float clump = textureLod(noise_t, p / 17.0, 0.0).r;
 		float edge = 1.0 - smoothstep(far_m * 0.72, far_m, d);
 		ok *= 1.0 - step(0.5, oil_bed(vec3(p.x, y, p.y)));   // не на дне озера
-		float dead = max(blight_at(p), oil_at(p));   // мёртвая земля: трава пожухла
+		float dead = max(max(blight_at(p), oil_at(p)), smoothstep(0.1, 0.45, burn));   // мёртвая земля: трава пожухла
 		float tall = height * bm.a * 4.0 * (1.0 - 0.72 * dead);
 		fl *= 1.0 - dead;
 		if (dread.x > 0.0) {

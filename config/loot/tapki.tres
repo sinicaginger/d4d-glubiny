@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 title = "Тапочки-зайцы"
+made = 3
 description = "Приземляются мягко, где бы ни прыгнуть."
 icon = "lt_tapki"
 kind = 4

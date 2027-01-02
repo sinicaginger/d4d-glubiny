@@ -1,5 +1,6 @@
 {
 	"Утёс": "Cliff",
 	"Утёс Первого Ветра": "First Wind Cliff",
-	"Отсюда видно далеко. Карта вокруг открылась": "You can see far from here. The map around has opened"
+	"Отсюда видно далеко": "You can see far from here",
+	"Отсюда видно далеко: {side} {name}": "You can see far from here: {name} {side}"
 }

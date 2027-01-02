@@ -76,6 +76,8 @@ func _nt_fits(t: GuideTipDef) -> bool:
 			return _throw_hint_now()
 		20:
 			return _dt_short_near()
+		21:
+			return Array(t.state.split(",")).any(func(s: String) -> bool: return _t - float(_mx_news.get(s.strip_edges(), -99.0)) < 2.0)
 	return false
 
 # про бросок сказала клавиша у вещи, а не строчка: запись всё равно есть

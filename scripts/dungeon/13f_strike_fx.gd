@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/13e3_goal.gd"
+extends "res://scripts/dungeon/13e4_night_goal.gd"
 # ГЛУБИНЫ · подземелье · ЭФФЕКТЫ УДАРОВ (config/strike_fx.tres, StrikeFxDef): когда и где вспыхивает. Рисует scripts/common/strike_fx.gd.
 # Цепочка файлов: 01_data → … → 13c_menu → 13d_wheel → 13e_guide → 13e2_next_step → 13e3_goal → 13f_strike_fx → dungeon.gd (каждый расширяет предыдущий).
 #
@@ -69,6 +69,8 @@ func _sfx_charge() -> float:
 
 func _sfx_col(w: Dictionary) -> Color:
 	var el := String(w.get("ench", ""))
+	if el == "" and _mx_lent("") > 0:      # друг поделился стихией (12z9n2_pals.gd)
+		el = EL_HIT[_mx_lent("")]
 	return _sfx_soft(ELEM[el]) if _sfxd().slash_element and ELEM.has(el) else _sfxd().tint
 
 # цвет стихии — только оттенок, свет остаётся белым

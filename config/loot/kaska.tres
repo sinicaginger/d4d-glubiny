@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 title = "Каска с фонарём"
+made = 2
 description = "Батарейка вечная. Проверено."
 icon = "lt_kaska"
 kind = 2

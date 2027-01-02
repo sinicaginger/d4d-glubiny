@@ -184,6 +184,7 @@ color = 2
 [resource]
 script = ExtResource("1")
 nature = 2
+made = 4
 id = "snowmaw"
 title = "Сугробник"
 hp = 20.0

@@ -6,6 +6,7 @@
 script = ExtResource("1")
 element = 3
 title = "Венок из полевых цветов"
+made = 4
 description = "Не вянет, пока его носят."
 icon = "lt_venok"
 kind = 2

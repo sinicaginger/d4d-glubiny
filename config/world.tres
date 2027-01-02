@@ -3,14 +3,14 @@
 [ext_resource type="Script" uid="uid://fipdaps2o228" path="res://scripts/config/world_def.gd" id="1_world"]
 [ext_resource type="PackedScene" uid="uid://c67b4fmnx211u" path="res://scenes/surface_look.tscn" id="3_look"]
 [ext_resource type="Resource" uid="uid://dht8uqix7p4lw" path="res://config/story_dream_fields.tres" id="7_story"]
-[ext_resource type="Resource" path="res://config/surface_biomes/beach.tres" id="8_beach"]
+[ext_resource type="Resource" uid="uid://dib5i16xmgdaw" path="res://config/surface_biomes/beach.tres" id="8_beach"]
 
 [sub_resource type="FastNoiseLite" id="FastNoiseLite_5wft7"]
 
 [resource]
 script = ExtResource("1_world")
-size_cells = 1024
 world_seed = 10
+size_cells = 1024
 scale_by_size = false
 height_freq = 0.012
 land_height = 4.0
@@ -27,16 +27,16 @@ cliff_free_radius = 30.0
 open_land = 0.15000000000000002
 rock_passes = 5.0
 mountain_roads = 6
-wild_land = true
 basins = true
 basin_size = 320.0
 basin_ridge = 25.0
 basin_wide = 110.0
-basin_vary = 0.9500000000000001
+basin_vary = 0.95
 basin_rocks = 0.75
 basin_levels = 12.0
 big_lands = true
 plateaus = true
+plateau_biomes = PackedStringArray("snow", "wastes")
 glade_soft = 0.7
 glade_roll = 3.4
 peaks_on = false
@@ -51,8 +51,8 @@ water_level = -1.5
 ocean = true
 beach_biome = ExtResource("8_beach")
 level_calm = 30
-respawn_minutes = 15.0
 mob_density = 0.5
+respawn_minutes = 15.0
 night_shadows = false
 village_radius = 2
 on_houses = false
@@ -71,16 +71,17 @@ foot_bridges = false
 highway_hidden = false
 hill_chests = 14
 towers = 4
-on_field_bosses = false
 on_shrines = false
 shrines = 5
 on_ruins = false
 ruins = 4
+on_field_bosses = false
 wizard_tower = false
 shards_needed = 3
 on_finds = true
 on_oil_lakes = false
 sky_islands = 40
+wild_land = true
 road_smooth = 5
 highway = false
 captured_by_highway = false
@@ -118,7 +119,6 @@ story = ExtResource("7_story")
 goals_on = false
 village_npcs = false
 square_old = false
-npc_done = "О, всё готово! Давай посмотрим."
 npc_portrait = false
 mount_color = Color(0.21141303, 0.6129462, 0.99999994, 1)
 mount_fly = false

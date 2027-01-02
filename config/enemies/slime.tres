@@ -134,6 +134,7 @@ mirror = true
 [resource]
 script = ExtResource("1")
 nature = 2
+made = 5
 id = "slime"
 title = "Слизень"
 hp = 18.0

@@ -10,7 +10,7 @@ const STEP := 0.5
 const LEVEL := 8.0            # на столько выше воды лежит клочок, м
 const EDGE := 18.0            # к краю он выравнивается, м
 const FAR := 6000.0           # дальше края — ровная земля до горизонта
-const OWN := ["biome_a", "biome_b", "beach", "layer_map", "roads", "road_px", "map_m", "fields", "heights", "no_grass", "blade_map", "eye", "hero", "critter_n"]
+const OWN := ["biome_a", "biome_b", "beach", "layer_map", "roads", "road_px", "map_m", "fields", "heights", "no_grass", "burn_t", "burn_at", "blade_map", "eye", "hero", "critter_n"]
 const HOURS := [["Утро", 7.5], ["День", 14.5], ["Закат", 17.7], ["Ночь", 0.0]]
 const NEAR_FAR := {"Вблизи": [5.0, 0.42], "Издали": [48.0, 0.3]}
 
@@ -22,6 +22,7 @@ var _cam: Camera3D
 var _sun: DirectionalLight3D
 var _land: MeshInstance3D
 var _mat := ShaderMaterial.new()
+var grassy := true      # показывать траву
 var _blade := ShaderMaterial.new()
 var _tiles: Array[MeshInstance3D] = []
 var _hero: Node3D
@@ -303,7 +304,7 @@ func _figure() -> Node3D:
 
 # травинки: те же плитки, что в игре
 func _grass(eye: Vector3) -> void:
-	var on: bool = g._sg_blades(_bio) > 0.005 and g._sg_far() > 0.0 and not g._sg_meshes.is_empty()
+	var on: bool = grassy and g._sg_blades(_bio) > 0.005 and g._sg_far() > 0.0 and not g._sg_meshes.is_empty()
 	if not on:
 		for t in _tiles:
 			t.visible = false

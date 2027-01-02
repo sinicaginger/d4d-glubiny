@@ -6,6 +6,7 @@
 script = ExtResource("1")
 element = 1
 title = "Соломенная шляпа"
+made = 4
 description = "Своя тень всегда с собой."
 icon = "lt_solomennaya"
 kind = 2

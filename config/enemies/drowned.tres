@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1_ug6y7")
 nature = 2
+made = 5
 id = "drowned"
 title = "Утонувший сон"
 hp = 26.0

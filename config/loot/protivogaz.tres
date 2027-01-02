@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 title = "Противогаз"
+made = 1
 description = "Дышится в нём как в подвале, но дышится."
 icon = "lt_protivogaz"
 kind = 2

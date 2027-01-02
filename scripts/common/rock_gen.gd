@@ -27,6 +27,8 @@ static func build(d: RockDef, rng: RandomNumberGenerator, voxel: float, rooted :
 	nz.seed = rng.randi()
 	nz.frequency = d.noise_scale * 0.6
 	nz.fractal_octaves = 2
+	var plan := {"bodies": [], "spikes": [], "root": root, "seed": nz.seed, "lean": lean_k, "from": H * d.sink}
+	vg.plan = plan
 	var tops: Array = []   # [центр, полуоси] — для шпилей
 	for k in np:
 		var main := k == 0
@@ -45,6 +47,7 @@ static func build(d: RockDef, rng: RandomNumberGenerator, voxel: float, rooted :
 		var lo := vg.cell(c - Vector3(ext, ry * (1.0 + rf), ext))
 		var hi := vg.cell(c + Vector3(ext, ry * (1.0 + rf), ext))
 		var planes := _facets(d, rng) if d.style == 1 else []
+		plan["bodies"].append({"c": c, "r": Vector3(rx, ry, rz), "yaw": yaw, "top": top_cut, "faces": planes})
 		for iy in range(lo.y, hi.y + 1):
 			for iz in range(lo.z, hi.z + 1):
 				for ix in range(lo.x, hi.x + 1):
@@ -88,6 +91,7 @@ static func build(d: RockDef, rng: RandomNumberGenerator, voxel: float, rooted :
 		base.y = minf(float(t[2]), c.y + r.y * 0.5)
 		var hgt := R * 2.0 * d.spike_height * rng.randf_range(0.6, 1.0)
 		var tip := base + Vector3(rng.randf_range(-0.2, 0.2) * hgt + hgt * lean_k, hgt, rng.randf_range(-0.2, 0.2) * hgt)
+		plan["spikes"].append([base - Vector3(0, r.y * 0.4, 0), tip, R * 2.0 * d.spike_width])
 		vg.line(base - Vector3(0, r.y * 0.4, 0), tip, R * 2.0 * d.spike_width, s * 0.45, 1)
 	if root > 0.0:
 		vg.lip = clampf(H * (1.0 - d.sink) * 0.4, 0.2, 0.6)   # иначе корень тоньше камня, и на склоне тот стоит грибом

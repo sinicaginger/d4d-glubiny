@@ -6,6 +6,7 @@
 script = ExtResource("1")
 element = 2
 title = "Галоши с лягушкой"
+made = 1
 description = "Лягушка нарисована. Наверное."
 icon = "lt_galoshi"
 kind = 4
