@@ -81,9 +81,12 @@ func _jc_pop(n: int, from: Vector3, way: Vector3) -> void:
 				break
 		var wait := 0.05 * float(i)
 		var long := randf_range(0.42, 0.52)
-		pk["t"] = wait + long + 0.25
+		pk["t"] = wait + long + 0.32   # взлетает за 0.12 с до конца (_jc_look), чтобы не исчезнуть прямо под ногами
 		var sc := _pick_k(nd)
 		nd.scale = Vector3.ONE * sc
+		var shade := nd.get_node_or_null("Shadow") as Node3D   # тень живёт на земле
+		if shade != null:
+			shade.hide()
 		nd.position = from
 		nd.hide()
 		var high := _ltc().mob_hop_height * randf_range(0.75, 1.0)
@@ -91,8 +94,14 @@ func _jc_pop(n: int, from: Vector3, way: Vector3) -> void:
 		tw.tween_interval(wait)
 		tw.tween_callback(nd.show)
 		tw.tween_method(func(q: float) -> void: nd.position = from.lerp(to, q) + Vector3(0, sin(q * PI) * high, 0), 0.0, 1.0, long)
-		tw.tween_method(func(q: float) -> void: nd.position = to + Vector3(0, sin(q * PI) * 0.15, 0), 0.0, 1.0, 0.18)
+		if shade != null:
+			tw.tween_callback(shade.show)
+		tw.tween_method(func(q: float) -> void: nd.position = to + Vector3(0, sin(q * PI) * _hop_back(), 0), 0.0, 1.0, 0.18)
 		_jc_shine(pk, wait, wait + long)
+
+# упав, вещь едва качнётся: дальше её плавно поднимает полёт
+func _hop_back() -> float:
+	return 0.06 if _jcd().enabled else super()
 
 # враги: сам прыжок — в 12s3_loot.gd
 func _lt_hop(n: int, at: Vector3, up: float) -> void:
@@ -105,6 +114,7 @@ func _lt_hop(n: int, at: Vector3, up: float) -> void:
 	for j in range(n, pickups.size()):
 		var t := float(pickups[j]["t"])
 		if pickups[j].has("hop"):
+			pickups[j]["t"] = t + 0.13
 			_jc_shine(pickups[j], t - _ltc().mob_lie - 0.2 - _ltc().mob_hop_time, t - _ltc().mob_lie - 0.2)
 
 func _lt_open(it: Dictionary, n: int) -> void:
@@ -149,6 +159,10 @@ func _update_pickups(delta: float) -> void:
 		_jc_move(delta)
 	super(delta)
 
+# всё тянет только полёт: вторая сила на ту же вещь — рывок
+func _pulls_itself() -> bool:
+	return _jcd().enabled and _jcd().magnet and not driving
+
 # кого пора притянуть: весь список — десять раз в секунду
 func _jc_look(delta: float) -> void:
 	_jc_scan -= delta
@@ -159,31 +173,35 @@ func _jc_look(delta: float) -> void:
 	var pp := player.global_position
 	var go := []
 	for pk: Dictionary in pickups:
-		if float(pk["t"]) > 0.0 or bool(pk.get("thrown", false)) or pk.has("full_warned") or pk["kind"] == "relic" or not is_instance_valid(pk["node"]):
+		if float(pk["t"]) > (0.12 if pk.has("hop") else 0.0) or bool(pk.get("thrown", false)) or pk.has("full_warned") or pk["kind"] == "relic" or not is_instance_valid(pk["node"]):
 			continue
 		var fresh := pk.has("hop")
 		var v := (pk["node"] as Node3D).global_position - pp
 		var far := Vector2(v.x, v.z).length()
-		if far > (d.far if fresh else d.near) or absf(v.y + 0.9) > (3.0 if fresh else 1.7):
+		var need := _bgl_wants(pk)   # нужное для цели тянется издалека, даже если лежит давно
+		var reach := d.far if fresh or need else d.near
+		if pk["kind"] == "gold":
+			reach = maxf(reach, _gold_reach())
+		if far > reach or absf(v.y + 0.9) > (3.0 if fresh else 1.7):
 			continue
 		if pk["kind"] == "item" and (not CFG.auto_pickup or not _add_to_inv_check(pk["item"])):
 			continue
 		if pk["kind"] == "ammo" and not _add_to_inv_check(_make_arrows(1)):
 			continue
-		if far > 1.0 and not (fresh and surface) and not _los(pp, (pk["node"] as Node3D).global_position + Vector3(0, 0.5, 0)):
+		if far > 1.0 and not need and not (fresh and surface) and not _los(pp, (pk["node"] as Node3D).global_position + Vector3(0, 0.5, 0)):
 			continue
 		go.append([far, pk])   # выпавшее под открытым небом стена не держит: его часто загораживает сам камень, из которого оно вылетело
 	go.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	for g: Array in go:
 		var pk: Dictionary = g[1]
 		var nd := pk["node"] as Node3D
-		var long := d.fly * (0.5 + float(g[0]) / 6.0)
+		var long := d.fly * (0.7 + float(g[0]) / 10.0)   # у самых ног тоже не дёргается, а поднимается
 		var come := maxf(long, _jc_last + (d.gap if _jc_last < 1.0 else 0.02))   # влетают по одной, но большая куча не тянется полминуты
 		_jc_last = come
 		var shade := nd.get_node_or_null("Shadow") as Node3D
 		if shade != null:
 			shade.hide()
-		_jc_fly.append({"pk": pk, "from": nd.global_position, "t": long - come, "long": long, "side": randf_range(-0.5, 0.5), "size": nd.scale.x})
+		_jc_fly.append({"pk": pk, "from": nd.global_position, "t": long - come, "long": long, "side": randf_range(-0.5, 0.5) * minf(1.0, float(g[0]) / 3.0), "up": clampf(float(g[0]) * 0.14, 0.12, 0.5), "size": nd.scale.x})
 		pk["t"] = 1.0
 		if _jc_rare(pk) and _sfx_on():
 			_sfx.trail(nd, 0.07, 1.4, _jc_col(pk))
@@ -209,9 +227,9 @@ func _jc_move(delta: float) -> void:
 			continue
 		pk["t"] = 1.0
 		var from: Vector3 = f["from"]
-		var e := q * q * (1.6 - 0.6 * q)   # сначала нехотя, потом быстро
+		var e := q * q * (1.8 - 0.8 * q)   # трогается с места плавно и разгоняется
 		var side := (to - from).cross(Vector3.UP).normalized() * float(f["side"])
-		nd.global_position = from.lerp(to, e) + (side + Vector3(0, 0.55, 0)) * sin(q * PI)
+		nd.global_position = from.lerp(to, e) + (side + Vector3(0, float(f["up"]), 0)) * pow(sin(q * PI), 2.0)   # и вбок, и вверх — тоже с нуля
 		nd.scale = Vector3.ONE * lerpf(float(f["size"]), minf(1.0, float(f["size"])), e)
 
 func _comes_itself(it: Dictionary) -> bool:
