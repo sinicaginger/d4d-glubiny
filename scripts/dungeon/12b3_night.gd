@@ -610,7 +610,7 @@ func _fx_list() -> Array:
 	if AnimeBody.conf().mobs or AnimeBody.conf().friends:
 		for f: String in ["beast", "beast_fade"]:
 			out.append(["res://shaders/%s.gdshader" % f, quad])
-	for f: String in ["campfire", "campfire_smoke", "oil_fire", "oil_lake", "aurora", "keep_beam", "night_root", "keep_spark", "mirage", "smog", "rainbow", "sun_beams", "angel", "rye", "dread_ash", "dread_storm", "ground_mark", "water_shell", "storm_shell", "rain_drop", "cliff_glint", "cliff_grass"]:
+	for f: String in ["campfire", "campfire_smoke", "oil_fire", "oil_lake", "aurora", "keep_beam", "night_root", "keep_spark", "mirage", "smog", "rainbow", "sun_beams", "angel", "rye", "dread_ash", "dread_storm", "ground_mark", "water_shell", "storm_shell", "rain_drop", "cliff_glint", "cliff_grass", "find_glint"]:
 		out.append(["res://shaders/%s.gdshader" % f, quad])
 	if Vanish.on():      # пыль и то, что тает: чурбаки, обломки, срубленные деревья
 		out.append([_dust_mat(), quad])
