@@ -1089,7 +1089,7 @@ const MAP_ICONS := {
 	"shelter": ["Приют", Color(1.0, 0.62, 0.3)], "crop": ["Урожай", Color(0.6, 0.95, 0.45)], "gbed": ["Грядка", Color(0.6, 0.95, 0.45)],
 	"altar": ["Алтарь", Color(1.0, 0.45, 1.0)], "stairs": ["Спуск, выход", Color(0.3, 1.0, 0.5)],
 	"cave": ["Пещера", Color(0.85, 0.6, 1.0)], "tower": ["Вышка (открывает карту)", Color(1, 1, 1)],
-	"castle": ["Замок", Color(0.78, 0.82, 0.92)], "keep": ["Башня", Color(0.78, 0.82, 0.92)], "great_tree": ["Великое дерево", Color(0.5, 0.9, 0.4)], "chapel": ["Храм", Color(0.82, 0.8, 1.0)], "ravine": ["Расщелина", Color(0.72, 0.74, 0.84)], "night_root": ["Корень кошмара", Color(0.8, 0.66, 1.0)], "dead_tower": ["Заброшенная вышка", Color(1.0, 0.55, 0.38)], "bloom_land": ["Расцветшая земля", Color(1.0, 0.62, 0.76)], "coal_mine": ["Угольная шахта", Color(1.0, 0.6, 0.3)], "vein": ["Жила руды", Color(0.95, 0.6, 0.35)], "grot": ["Заваленная пещерка", Color(0.8, 0.75, 0.7)],
+	"castle": ["Замок", Color(0.78, 0.82, 0.92)], "keep": ["Башня", Color(0.78, 0.82, 0.92)], "great_tree": ["Великое дерево", Color(0.5, 0.9, 0.4)], "chapel": ["Храм", Color(0.82, 0.8, 1.0)], "cliff": ["Утёс", Color(0.86, 0.84, 0.78)], "ravine": ["Расщелина", Color(0.72, 0.74, 0.84)], "night_root": ["Корень кошмара", Color(0.8, 0.66, 1.0)], "dead_tower": ["Заброшенная вышка", Color(1.0, 0.55, 0.38)], "bloom_land": ["Расцветшая земля", Color(1.0, 0.62, 0.76)], "coal_mine": ["Угольная шахта", Color(1.0, 0.6, 0.3)], "vein": ["Жила руды", Color(0.95, 0.6, 0.35)], "grot": ["Заваленная пещерка", Color(0.8, 0.75, 0.7)],
 	"shrine": ["Святилище", Color(0.4, 0.95, 1.0)], "village": ["Деревня", Color(1.0, 0.85, 0.4)], "angel": ["Статуя ангела", Color(0.93, 0.94, 1.0)], "mill": ["Мельница", Color(1.0, 0.86, 0.5)], "ridge": ["Сигнальный костёр", Color(1.0, 0.55, 0.3)],
 	"boss": ["Полевой босс", Color(1.0, 0.25, 0.2)], "wonder": ["Чудо, о котором говорят", Color(1.0, 0.9, 0.55)], "wtower": ["Башня колдуна", Color(0.7, 0.4, 1.0)],
 	"ruin": ["Руины", Color(0.9, 0.6, 0.35)], "item": ["Вещь", Color(0.9, 0.9, 0.9)],
@@ -1178,6 +1178,12 @@ func _map_icon(p: Vector2, kind: String, r: float, done := false) -> void:
 				var g := maxf(1.5, r * 0.28) * w
 				overlay.draw_colored_polygon(PackedVector2Array([p + Vector2(-r * 0.5, -r * 1.35 - g * 1.4), p + Vector2(r * 0.5 + g, -r * 0.35), p + Vector2(r * 0.2 + g, r * 0.1), p + Vector2(r * 0.7 + g, r * 1.3 + g * 1.4),
 					p + Vector2(-r * 0.45 - g, r * 0.35), p + Vector2(-r * 0.15 - g, -r * 0.15)]), ol if w > 0.0 else col)
+			return
+		"cliff":   # острая скала с уступом
+			for w: float in [1.0, 0.0]:
+				var g := maxf(1.5, r * 0.28) * w
+				overlay.draw_colored_polygon(PackedVector2Array([p + Vector2(-r * 1.25 - g * 1.3, r * 1.1 + g), p + Vector2(-r * 1.0 - g, r * 0.1 - g), p + Vector2(-r * 0.4 - g * 0.6, 0.0 - g), p + Vector2(-r * 0.1 - g, -r * 1.3 - g),
+					p + Vector2(r * 0.5 + g, -r * 1.3 - g), p + Vector2(r * 1.15 + g * 1.3, r * 1.1 + g)]), ol if w > 0.0 else col)
 			return
 		"chapel":   # зал с острой крышей и башня со шпилем
 			for w: float in [1.0, 0.0]:
@@ -1401,6 +1407,8 @@ func _map_mark_name(mk: Dictionary) -> String:
 			return "Твой дом"
 		"angel":
 			return Angel.def().title
+		"cliff":
+			return (call("_clfd") as CliffDef).title
 		"ravine":
 			return (call("_ravd") as RavineDef).title
 		"chapel":

@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12z9n3_react.gd"
+extends "res://scripts/dungeon/12z9n3_cliff.gd"
 # РАСЩЕЛИНА НА ЛУГУ (config/ravine.tres, RavineDef): одна на мир. Форма — scripts/common/ravine_mesh.gd.
 # Встаёт самой последней на готовый мир и вырезает себя в карте высот, остальное от неё не сдвигается. Место помнит sv["ravine"].
 # Вниз — на верёвке с любого края (12h_rope.gd) или по уступам. Наверх — так же: уступы ниже предела рук (12t_climb.gd).
