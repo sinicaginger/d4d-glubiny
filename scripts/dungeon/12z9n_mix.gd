@@ -710,7 +710,7 @@ func _mg_put(k: Vector2i, gen: int) -> void:
 	if _flame_alive():      # не по клеточкам: каждый клочок чуть в стороне и своего роста
 		var o := Vector3(randf_range(-0.35, 0.35), 0, randf_range(-0.35, 0.35))
 		o.y = _surf_raw(p.x + o.x, p.z + o.z) - p.y
-		var bed := FlameBed.ground(randf_range(0.45, 0.85))
+		var bed := FlameBed.ground(randf_range(0.65, 1.15))
 		n.add_child(bed)
 		bed.position = o
 	for i in 0 if _flame_alive() else 2:
