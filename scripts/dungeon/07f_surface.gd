@@ -556,6 +556,7 @@ func _build_surface() -> void:
 		await _breath()
 		call("_surf_stations")   # заправки (12f_fuel.gd, config/fuel.tres): до деревьев, чтобы те не выросли под навесом
 		_road_verge()
+		_bsn_round_old()
 	wild_cell = _surf_wild_cell() if wd.wild_start and not mb else Vector2i(-1, -1)
 	if not mb:
 		Loading.step("captured")
@@ -648,6 +649,7 @@ func _build_surface() -> void:
 		call("_surf_car_spawn")   # внедорожник (12f_car.gd, config/car.tres)
 	Loading.step("end")
 	await _breath()
+	_bsn_round_done()
 	_edge_free()
 	_finish_floor()
 	var sp := _cc(start_cell)
@@ -1484,6 +1486,7 @@ func _surface_env(on: bool) -> void:
 	var wd := _wdef()
 	var we := _world_env_node()
 	if on:
+		_cv_leave()
 		if not _surf_on and we != null:
 			_dg_cattr = we.camera_attributes
 		if not _surf_on and cam != null:
@@ -6182,6 +6185,12 @@ func _plat_trim() -> void:
 	pass
 
 func _bsn_round_hm(_k: int) -> void:
+	pass
+
+func _bsn_round_old() -> void:
+	pass
+
+func _bsn_round_done() -> void:
 	pass
 
 func _plat_lift(_o: PackedFloat32Array, _y0: int, _y1: int, _k: int) -> void:

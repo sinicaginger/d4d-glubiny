@@ -84,6 +84,7 @@ extends Resource
 @export var plateau_biomes := PackedStringArray(["snow", "wastes"])      ## какие биомы лежат наверху (id биома)
 @export_range(12.0, 80.0, 1.0) var plateau_height := 36.0      ## насколько плато выше земли вокруг, м
 @export_range(0.0, 1.0, 0.05) var plateau_shelf := 0.5       ## какая часть стены прерывается на полпути широкой площадкой: деревья, руда, сундук. Остальное — сплошная скала. 0 — площадок нет, и верёвка до верха не достаёт
+var round_late := 0.0      # мир начат до round_tops: вершины скругляются поверх готовой земли (Game.land_apply)
 var basin_biomes := PackedStringArray()   # только у миров, созданных 27–30 декабря: какие биомы в этих местах. Теперь список один — галочки биомов (biomes_on)
 
 @export_group("Сказочный рельеф")

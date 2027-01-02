@@ -362,7 +362,16 @@ func _one(vb: VBoxContainer, inner: Vector2) -> void:
 	frame.set_meta("no_glass", true)
 	frame.custom_minimum_size.x = inner.x * 0.44
 	frame.add_theme_stylebox_override("panel", CardDeck.style(Color(tint, 0.1 if on else 0.06), Color(1, 1, 1, 0.22), 1, 12.0))
-	row.add_child(frame)
+	var mates: Array = g._trait_mates(w["id"]) if w["mine"] else []
+	if mates.size() < 2:
+		row.add_child(frame)
+	else:      # таких несколько: под портретом — кто из них пойдёт
+		var side := VBoxContainer.new()
+		side.add_theme_constant_override("separation", 10)
+		row.add_child(side)
+		frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		side.add_child(frame)
+		side.add_child(_mates(w["id"], mates, inner.x * 0.44))
 	var fg := _figure(w)
 	var pic := _portrait(fg[0], fg[1], fg[2], w["known"], 1.35)     # крутится: крылья и хвосты не должны выйти за край
 	(pic.get_child(0) as SubViewport).render_target_update_mode = SubViewport.UPDATE_WHEN_PARENT_VISIBLE
@@ -396,6 +405,73 @@ func _one(vb: VBoxContainer, inner: Vector2) -> void:
 	if w["mine"]:
 		r.add_child(_buttons(w["id"]))
 
+# пойманные этого вида, по двое в ряд: мордочка, имя и черты. Нажать — пойдёт этот
+const MATES := 4
+var _mate_page := 0
+var _mate_of := ""
+
+func _mates(id: String, l: Array, width: float) -> Control:
+	var now := int(g.cr_book[id].get("mate", 0))
+	var last := (l.size() - 1) / MATES
+	if _mate_of != id:
+		_mate_of = id
+		_mate_page = now / MATES
+	_mate_page = clampi(_mate_page, 0, last)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 6)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	vb.add_child(grid)
+	for i in range(_mate_page * MATES, mini(l.size(), (_mate_page + 1) * MATES)):
+		var c := CardDeck.card(i == now)
+		var b: Button = c[0]
+		b.custom_minimum_size = Vector2((width - 8.0) * 0.5, 80)
+		var h := HBoxContainer.new()
+		h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		h.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		h.add_theme_constant_override("separation", 8)
+		(c[1] as VBoxContainer).add_child(h)
+		var t := TextureRect.new()
+		t.texture = g._trait_face(id, i)
+		t.custom_minimum_size = Vector2(44, 44)
+		t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		h.add_child(t)
+		var tx := VBoxContainer.new()
+		tx.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tx.alignment = BoxContainer.ALIGNMENT_CENTER
+		tx.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tx.add_theme_constant_override("separation", -3)
+		h.add_child(tx)
+		var lines := [[g._trait_mate_name(id, i), 17, 1.0]]
+		for t2: FriendTraitDef in g._trait_defs(l[i]["tr"]):
+			lines.append([tr(t2.title), 14, 0.75])
+		for p: Array in lines:
+			var q := CardDeck.label(p[0], p[1], p[2], false)
+			q.clip_text = true
+			q.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			tx.add_child(q)
+		b.pressed.connect(func() -> void:
+			g._trait_pick(id, i)
+			fill())
+		grid.add_child(b)
+	if last > 0:
+		var nav := HBoxContainer.new()
+		nav.alignment = BoxContainer.ALIGNMENT_CENTER
+		nav.add_theme_constant_override("separation", 12)
+		vb.add_child(nav)
+		for s: int in [-1, 0, 1]:
+			if s == 0:
+				nav.add_child(CardDeck.label("%d / %d" % [_mate_page + 1, last + 1], 15, 0.7))
+			else:
+				nav.add_child(_btn("‹" if s < 0 else "›", func() -> void:
+					_mate_page = posmod(_mate_page + s, last + 1)
+					fill()))
+	return vb
+
 # стихия: кого бьёт и кого боится, значками
 func _element(i: int) -> Control:
 	var row := HBoxContainer.new()
@@ -428,6 +504,9 @@ func _facts(w: Dictionary) -> Array:
 	if not w.has("foe"):
 		var d: CreatureDef = w["d"]
 		if w["mine"]:
+			var tr_l: Array = g._trait_of(d.id)
+			for t: FriendTraitDef in tr_l:
+				out.append(["Характер" if t == tr_l[0] else "", _up(tr(t.title)) + ". " + tr(t.text), CardDeck.GOLD])
 			out.append(["", d.about])
 			out.append(["Помогает", _up(g._cr_help_text(d, g._cr_step(d.id))), green])
 			if String(g._gf_text(d)) != "":

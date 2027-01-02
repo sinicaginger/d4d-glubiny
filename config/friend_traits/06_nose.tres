@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="FriendTraitDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/friend_trait_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "nose"
+title = "чует тайники"
+text = "По дороге убегает вперёд и откапывает спрятанное"
+often = 3.0
+does = 5
+power = 1.0
+not_help = Array[int]([5])

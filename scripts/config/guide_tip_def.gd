@@ -19,5 +19,5 @@ extends Resource
 @export_multiline var note := ""
 @export var pics: PackedStringArray = []                  ## картинки в ряд: имя из models/icons или путь res://…
 @export var chain := false                                ## между картинками стрелки
-@export var state := ""                                   ## для «надпись о тепле и силах»: какие надписи, через запятую. Для «стихии встретились»: current, shock, boots, steam, ice, grass, lift, pair, lend, slot, trail, trail_beast
+@export var state := ""                                   ## для «надпись о тепле и силах»: какие надписи, через запятую. Для «стихии встретились»: current, shock, boots, steam, ice, grass, lift, pair, lend, slot, trail, trail_beast, trait
 @export var opens := ""                                   ## вместо своей заметки открывает чужую: имя файла без .tres
