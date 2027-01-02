@@ -555,7 +555,11 @@ func _lt_hop(n: int, at: Vector3, up: float) -> void:
 			if shade != null:
 				shade.show()
 			_burst(to + Vector3(0, 0.1, 0), Color(0.86, 0.82, 0.72), 4, 1.3))
-		tw.tween_method(func(q: float) -> void: nd.position = to + Vector3(0, sin(q * PI) * 0.18, 0), 0.0, 1.0, 0.2)
+		tw.tween_method(func(q: float) -> void: nd.position = to + Vector3(0, sin(q * PI) * _hop_back(), 0), 0.0, 1.0, 0.2)
+
+# насколько подскочит, упав, м (сочная добыча — мягче, 13g_juicy.gd)
+func _hop_back() -> float:
+	return 0.18
 
 # куда упасть: в метре от тела и не под ноги герою. Нет места — туда, куда легло бы и так
 func _lt_land(at: Vector3, was: Vector3, turn: float) -> Vector3:
