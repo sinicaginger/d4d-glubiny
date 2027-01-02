@@ -18,6 +18,7 @@ const INK := "res://config/ink.tres"
 const HITFX := "res://config/strike_fx.tres"
 const JUICY := "res://config/juicy.tres"
 const TRACKS := "res://config/tracks.tres"
+const STEPS := "res://config/steps.tres"     # следы на песке и снегу
 const DMGN := "res://config/damage_numbers.tres"
 const LOOK := "res://config/hero_look.tres"
 const ANIME := "res://config/anime.tres"
@@ -59,7 +60,7 @@ const PAGES := [
 	["Мусор: где лежит, сбор, сдача", "res://config/litter.tres"], ["Мусор: какой бывает", "res://config/litter/"],
 	["Зоны: сила, логова, награда, имена", "res://config/realms.tres"], ["Зоны: кто живёт в логовах", "res://config/lairs/"],
 	["Зачем драться: опыт, еда для отвлечения, свободные поляны", "res://config/purpose.tres"], ["Лагеря: сколько, кто стережёт сундук", "res://config/mob_camps.tres"], ["Птицы на возвышениях: где, полёт, броски", "res://config/high_birds.tres"], ["Поляны монстров: где, сколько, боссы", "res://config/glades.tres"], ["Поляны монстров: кто живёт", "res://config/glades/"],
-	["Существа: сколько, знакомство, друзья", "res://config/creatures.tres"], ["Существа: какие бывают", "res://config/creatures/"], ["Друзья: большие умения и ветки", "res://config/friend_trees/"], ["Друзья: черты характера", "res://config/friend_traits/"], ["Следы редких зверей: как часто, вид, тайник", TRACKS],
+	["Существа: сколько, знакомство, друзья", "res://config/creatures.tres"], ["Существа: какие бывают", "res://config/creatures/"], ["Друзья: большие умения и ветки", "res://config/friend_trees/"], ["Друзья: черты характера", "res://config/friend_traits/"], ["Следы редких зверей: как часто, вид, тайник", TRACKS], ["Следы на песке и снегу: чьи, сколько держатся, вид", STEPS],
 	["Поляны топотунов", "res://config/bird_fields.tres"], ["Топотуны: какие бывают", "res://config/birds/"],
 	["Как достаётся транспорт", "res://config/transport.tres"], ["Машина с большими колёсами", "res://config/car_big.tres"], ["Машина: прежний внедорожник", "res://config/car.tres"], ["Мотоцикл", "res://config/moto.tres"], ["Зонтик на машине и мотоцикле", "res://config/umbrella_ride.tres"], ["Бензин и заправки", "res://config/fuel.tres"], ["Карабкаться на камни и уступы", "res://config/climb.tres"], ["Верёвка", "res://config/rope.tres"], ["Светящиеся палочки", "res://config/glow.tres"], ["Прицел, лук и броски", "res://config/physical.tres"],
 	["История: общие слова", "res://config/story_dream_fields.tres"], ["Начало с пастушкой: слова, кто когда приходит", GIRL], ["Ангел: слова во сне, вид, статуя в поле", ANGEL], ["Завод в начале: номер, крик, длина, звук", PROLOGUE], ["Развитие героя", "res://config/progress.tres"], ["С чем начинают все герои (без классов)", "res://config/hero_start.tres"],
@@ -112,7 +113,7 @@ const SWITCHES := [
 # вкладки «Мира»: [название, заголовки из SWITCHES, страницы (путь из PAGES или название)]. Новая галочка под знакомым заголовком
 # сама попадёт на его вкладку; заголовок или страница, которых здесь нет, соберутся на вкладке «Остальное»
 const TABS := [
-	["Земля", [], [LAND, LabGround.PAGE, LabRocks.PAGE, LabShore.PAGE, LabFairy.PAGE, "★ Биомы", BIOMES, "★ Текстуры: размер и расположение", GROUND, REAL, "res://config/water.tres", "Мир: Основное", "Мир: Карта: размер и земля", "Мир: Скалы и горы",
+	["Земля", [], [LAND, LabGround.PAGE, LabRocks.PAGE, LabShore.PAGE, LabFairy.PAGE, "★ Биомы", BIOMES, "★ Текстуры: размер и расположение", GROUND, STEPS, REAL, "res://config/water.tres", "Мир: Основное", "Мир: Карта: размер и земля", "Мир: Скалы и горы",
 		"Мир: Сказочный рельеф", "Мир: Край мира: пляж и океан", "Мир: Биомы и земли"]],
 	["Что есть в игре", [], [LabStuff.PAGE]],
 	["Страшная ночь", [], [LabDread.PAGE]],
@@ -166,7 +167,7 @@ const ALL := "Всё"
 const BUILD_PROPS := {
 	"res://config/hero_motion.tres": [], "res://config/worn.tres": [], "res://config/worn/": [],
 	"res://config/car.tres": ["enabled"], "res://config/car_big.tres": [], "res://config/moto.tres": ["enabled"], "res://config/fuel.tres": ["enabled", "stations", "from_village"],
-	"res://config/keep.tres": [], JUICY: [], TRACKS: [], "res://config/loot.tres": ["more_chests", "chest_gap", "chest_model", "chest_size", "chest_plain", "chest_iron", "chest_gold"], "res://config/mill.tres": ["rye_size"], "res://config/sand_city.tres": [], "res://config/snow_crown.tres": [], "res://config/warm_lantern.tres": ["count"], "res://config/snow_giant.tres": [], "res://config/great_tree.tres": [], "res://config/chapel.tres": [], "res://config/cliff.tres": [], "res://config/ravine.tres": [], "res://config/coal_mine.tres": [], "res://config/mob_camps.tres": [], "res://config/mining.tres": [], "res://config/night_root.tres": [], "res://config/dead_tower.tres": [], "res://config/scrap.tres": [], "res://config/scrap/": [], "res://config/veins/": [], "res://config/realms.tres": [], "res://config/lairs/": [],
+	"res://config/keep.tres": [], JUICY: [], TRACKS: [], STEPS: [], "res://config/loot.tres": ["more_chests", "chest_gap", "chest_model", "chest_size", "chest_plain", "chest_iron", "chest_gold"], "res://config/mill.tres": ["rye_size"], "res://config/sand_city.tres": [], "res://config/snow_crown.tres": [], "res://config/warm_lantern.tres": ["count"], "res://config/snow_giant.tres": [], "res://config/great_tree.tres": [], "res://config/chapel.tres": [], "res://config/cliff.tres": [], "res://config/ravine.tres": [], "res://config/coal_mine.tres": [], "res://config/mob_camps.tres": [], "res://config/mining.tres": [], "res://config/night_root.tres": [], "res://config/dead_tower.tres": [], "res://config/scrap.tres": [], "res://config/scrap/": [], "res://config/veins/": [], "res://config/realms.tres": [], "res://config/lairs/": [],
 	"res://config/enemies/": ["enabled"], LabRocks.DIR: ["space", "collision"], "res://config/fairy_trees/": ["lands", "often", "plant", "tall", "vary", "crown_wide"], "res://config/fairy_look.tres": ["enabled", "many"],
 	"res://config/castles.tres": ["enabled", "many", "from_home", "gap"], "res://config/castles/": ["enabled", "count", "plan", "high", "biomes"],
 	"res://config/tower_path.tres": ["enabled", "first_far", "last_share", "heart_share", "spread", "home_clean"],
@@ -1000,7 +1001,7 @@ func _is_look(path: String, nm: String) -> bool:
 		return g.HOT_LOOK.has(nm) and (nm.begins_with("cloud_") or nm.begins_with("cirrus_") or nm.begins_with("sky_cloud"))
 	if path == g.LAB_CAR:
 		return nm in ["door_text", "tail_text"]
-	return path in ["res://config/water.tres", "res://config/fire.tres", LOOKS, SMOG, INK, HITFX, JUICY, TRACKS, DMGN, ANIME, "res://config/hero_motion.tres"] or LabDread.has(path, nm) or path == LabDread.D or path == LabDread.R or path == LabDread.T or path == LOOK and nm in ["figure", "voice"] or path.begins_with(FIGURES) or path.begins_with("res://config/worn") or path.begins_with("res://config/weather/")
+	return path in ["res://config/water.tres", "res://config/fire.tres", LOOKS, SMOG, INK, HITFX, JUICY, TRACKS, STEPS, DMGN, ANIME, "res://config/hero_motion.tres"] or LabDread.has(path, nm) or path == LabDread.D or path == LabDread.R or path == LabDread.T or path == LOOK and nm in ["figure", "voice"] or path.begins_with(FIGURES) or path.begins_with("res://config/worn") or path.begins_with("res://config/weather/")
 
 # ───── текстуры: размер и расположение ─────
 
