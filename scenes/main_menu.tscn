@@ -49,10 +49,12 @@ offset_right = -8.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_type_variation = &"SmallLabel"
+theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_constants/outline_size = 2
 theme_override_font_sizes/font_size = 30
-text = "alpha v0.1"
+text = "v0.1"
 horizontal_alignment = 2
+vertical_alignment = 2
 
 [node name="Margin" type="MarginContainer" parent="." unique_id=722526658]
 layout_mode = 1

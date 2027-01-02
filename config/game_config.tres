@@ -73,7 +73,6 @@ ro_fov = 51.0
 hero_model_scale = 1.2
 weapon_hand_rot = Vector3(-90, 0, -45)
 min_enemies = 20
-pet_on = false
 pet_start = false
 pet_glow = 1.0
 pet_height = 1.9
