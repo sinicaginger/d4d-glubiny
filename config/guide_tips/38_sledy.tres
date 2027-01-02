@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="GuideTipDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/guide_tip_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+moment = 21
+times = 1
+gap = 0.0
+text = "Примятая трава тянется туда, где сейчас редкий зверь"
+topic = "Друзья"
+title = "Следы на траве"
+note = "В конце свежих следов — редкий зверь. Тихие шаги ({sneak}) его не пугают. Если наблюдать издали, он сам пойдёт к своему тайнику. Если угостить и подружиться, отведёт туда как друг. Спугнутый убегает недалеко, и следы тянутся дальше."
+state = "trail"
