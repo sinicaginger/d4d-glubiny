@@ -31,6 +31,7 @@ uniform bool cap_own = false;   // цвет мха — свой у каждой 
 varying vec3 cap;
 varying vec3 wpos;
 varying float out_by;          // м к солнцу, чтобы выйти из камня: он считается шаром вокруг своей середины
+uniform vec3 pit = vec3(0.0, 1.0, 0.0);   // расщелина: край (y), м до полной темноты, сила. Гасит солнце и общий свет, а лампы нет
 uniform bool hollow = false;   // пустой внутри (вход в пещеру): тень в самой точке, иначе солнце светило бы в тоннель
 varying vec3 wnl;
 varying vec3 pos;
@@ -50,6 +51,10 @@ float n3(vec3 p) {
 	f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(mix(h3(i), h3(i + vec3(1, 0, 0)), f.x), mix(h3(i + vec3(0, 1, 0)), h3(i + vec3(1, 1, 0)), f.x), f.y),
 		mix(mix(h3(i + vec3(0, 0, 1)), h3(i + vec3(1, 0, 1)), f.x), mix(h3(i + vec3(0, 1, 1)), h3(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+}
+
+float pit_dark(float y) {
+	return pit.z * smoothstep(0.3, pit.y, pit.x - y);
 }
 
 float ground_at(vec2 p) {
@@ -189,12 +194,14 @@ void fragment() {
 	ALBEDO = blighted(c, wpos.xz);
 	EMISSION = ALBEDO * (gem * 0.03 + glow);
 	ROUGHNESS = 1.0;
+	AO = 1.0 - pit_dark(wpos.y);
 	if (sun_cast.w > 0.0) LIGHT_VERTEX = VERTEX + (VIEW_MATRIX * vec4(sun_cast.xyz * max(out_by, 0.0), 0.0)).xyz;
 }
 
 void light() {
 	vec3 sunny = LIGHT_COLOR * cast_left(ATTENUATION, LIGHT, VIEW_MATRIX, LIGHT_IS_DIRECTIONAL);
 	float sun = LIGHT_IS_DIRECTIONAL ? 1.0 : 0.0;
+	sunny *= 1.0 - sun * pit_dark(wpos.y);
 	float a = LIGHT_IS_DIRECTIONAL ? smoothstep(0.15, 0.7, ATTENUATION) : ATTENUATION;
 	float d = dot(NORMAL, LIGHT) + paint * (look == 1 || look == 0 ? 0.35 : 0.2);
 	float w = look == 2 ? 0.30 : look == 3 ? 0.45 : 0.035;
@@ -202,6 +209,10 @@ void light() {
 	float top = smoothstep(-w, w, d - 0.72) * a;
 	vec3 q = mix(shade.rgb * sun * 0.50, vec3(0.92), lit) + vec3(0.14, 0.12, 0.08) * top;
 	q = mix(q, vec3(max(dot(NORMAL, LIGHT), 0.0) * ATTENUATION), shade.a);
+	if (pit.z > 0.0 && !LIGHT_IS_DIRECTIONAL) {      // брошенный свет лежит на самом дне: светит вскользь, и без мягкого перехода пол остался бы чёрным
+		float soft = clamp(dot(NORMAL, LIGHT) * 0.5 + 0.5 + paint * 0.25, 0.0, 1.0);
+		q = vec3(0.34 * soft * soft * ATTENUATION);
+	}
 	q *= 1.0 - gem * 0.22;
 	DIFFUSE_LIGHT += sunny / PI * q * 0.92;
 	if (gem > 0.5) {
