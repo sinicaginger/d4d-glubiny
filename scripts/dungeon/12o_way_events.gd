@@ -60,9 +60,12 @@ func _wev_tick(delta: float) -> void:
 		if not is_instance_valid(way_ev["node"]):
 			way_ev = {}
 			return
+		if _dread_hush():   # страшная ночь застала встречу: она тихо кончается
+			_wev_end(false, true)
+			return
 		_wev_live(way_ev, delta, pp)
 		return
-	if not slow or not d.enabled or try_biome != null or _wev_left > 0.0 or _wev_rest > 0.0 or not _wev_free(pp):
+	if not slow or not d.enabled or _dread_hush() or try_biome != null or _wev_left > 0.0 or _wev_rest > 0.0 or not _wev_free(pp):
 		return
 	var pool := _wev_pool()
 	while not pool.is_empty():
@@ -160,6 +163,8 @@ func _wev_show(path: String) -> String:
 	var d := load(path) as WayEventDef
 	if d == null:
 		return "Это не событие."
+	if _dread_hush():
+		return "Сейчас страшная ночь, встреч в ней нет. Дождись утра или сними галочку на странице «Страшная ночь»."
 	if not way_ev.is_empty():
 		_wev_end(false, true)
 	if _wev_start(d):

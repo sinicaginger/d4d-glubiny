@@ -496,7 +496,9 @@ func _island(p: Vector3, r: float, deep: float, grass: Color, rock: Color) -> vo
 				var rr := Vector2(q.x, q.z).length()
 				var low := clampf(-py / (deep * 1.05), 0.0, 1.0)
 				var edge := r * 0.98 * pow(1.0 - low, 0.62)
-				var side := edge - rr + nz.get_noise_3d(q.x + p.x, q.y * 0.6, q.z + p.z) * r * 0.34 * (0.35 + low)
+				# к кончику неровности гаснут, ниже него камня нет: иначе у оси остаётся тонкий отросток
+				var rough := (0.35 + low) * (1.0 - smoothstep(0.55, 0.95, low))
+				var side := edge - rr + nz.get_noise_3d(q.x + p.x, q.y * 0.6, q.z + p.z) * r * 0.34 * rough - maxf(-py - deep, 0.0) * 2.0
 				den[(y * w + z) * w + x] = minf(side * 0.7, -py) / st + 0.5
 	var net := RealMesh.nets(den, w, h)
 	var v: PackedVector3Array = net[0]

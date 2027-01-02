@@ -38,7 +38,7 @@ func _fr_hurt(f: Dictionary, amount: float, from: Vector3, lvl: int) -> void:
 	if not (CFG.test_on and CFG.god_immortal):
 		r["k"] = maxf(0.0, float(r["k"]) - dmg / _fh_max(f))
 	var at := lk.global_position + Vector3(0, lk.top, 0)
-	_dmg_popup(at, "−%d" % maxi(1, int(round(dmg))), Color(1.0, 0.55, 0.5))
+	_dmg_friend(at, dmg)
 	_burst(at - Vector3(0, lk.top * 0.5, 0), (f["def"] as CreatureDef).coat, 5, 2.5)
 	_cr_cry(f["def"], lk.global_position, -6.0, 0.8)
 	var kb := lk.global_position - from

@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12z9n2_pals.gd"
+extends "res://scripts/dungeon/12z9n3_react.gd"
 # УТЁС НА ЛУГУ (config/cliff.tres, CliffDef): ярусы из каменных столбов, площадки идут вокруг скалы вверх.
 # Встаёт самым последним на готовый мир, остальное от него не сдвигается. Место помнит sv["cliff"].
 # Лезут на него обычным карабканьем (12t_climb.gd, метка "climb") и верёвкой (12h_rope.gd).

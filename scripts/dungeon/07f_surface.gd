@@ -965,6 +965,7 @@ func _gen_surface_hm(rock: PackedFloat32Array) -> void:
 	var sandy := PackedByteArray()   # не 255 — клетка среди дюн
 	if not dunes.is_empty():
 		sandy = dunes["own"]
+	_plat_trim()
 	var led_p := wd.peak_ledge
 	var led_c := wd.cliff_height
 	var led_m := wd.mountain_ledge
@@ -1026,6 +1027,7 @@ func _gen_surface_hm(rock: PackedFloat32Array) -> void:
 			var p := Vector2(float(i) * HM_RES, float(j) * HM_RES)
 			var t := clampf((p.distance_to(vc) - vrm * 0.75) / (vrm * 0.25), 0.0, 1.0)
 			surf_hm[j * surf_hn + i] = lerpf(wd.village_height if valley.z <= 0.0 else valley_home, surf_hm[j * surf_hn + i], t)
+	_bsn_round_hm(k)
 	_mount_roads_make(floor_h, rock)   # подъёмы на горы (07h_mountain_roads.gd)
 	_fable_link()   # перешейки между отрезанными кусками суши (07f6_fable.gd)
 	_hill_raise()   # гора под деревней и берег у края карты (world «Деревня на горе»)
@@ -2156,7 +2158,7 @@ func _stars_set(amount: float, milky: float) -> void:
 		_stars_mat.set_shader_parameter("milky_col", dc.milky_color)
 		_stars_mat.set_shader_parameter("milky_width", dc.milky_width)
 		_stars_mat.set_shader_parameter("milky_axis", dc.milky_axis)
-		_stars_mat.set_shader_parameter("meteor_every", dc.meteor_every)
+		_stars_mat.set_shader_parameter("meteor_every", 0.0 if _dread_hush() else dc.meteor_every)
 
 func _stars_follow() -> void:
 	if _stars_mi != null and is_instance_valid(_stars_mi) and _stars_mi.visible and cam != null:
@@ -3722,7 +3724,7 @@ func _hot_dir_mtimes(live := false) -> Dictionary:
 	return out
 
 # файлы, что действуют на ходу целиком: палатка и костёр, погода, ночные чудища, истории, вид воды и костров
-const HOT_LIVE_FILES := ["res://config/ink.tres", "res://config/hero_figures/", "res://config/hero_faces/", "res://config/icons.tres", "res://config/craft.tres", "res://config/recipes/", "res://config/camp.tres", "res://config/story.tres", "res://config/story_dream_fields.tres", "res://config/tower_path.tres", "res://config/night_mobs/", "res://config/weather/", "res://config/water.tres", "res://config/fire.tres", "res://config/strike_fx.tres", "res://config/cliffs/"]
+const HOT_LIVE_FILES := ["res://config/ink.tres", "res://config/hero_figures/", "res://config/hero_faces/", "res://config/icons.tres", "res://config/craft.tres", "res://config/recipes/", "res://config/camp.tres", "res://config/story.tres", "res://config/story_dream_fields.tres", "res://config/tower_path.tres", "res://config/night_mobs/", "res://config/weather/", "res://config/water.tres", "res://config/fire.tres", "res://config/strike_fx.tres", "res://config/juicy.tres", "res://config/damage_numbers.tres", "res://config/cliffs/"]
 var _hot_live_mt := {}
 
 func _hot_live() -> void:
@@ -6172,6 +6174,12 @@ func _surf_reach_fill() -> void:
 
 func _plat_reach() -> void:
 	pass       # → 07f6c_basins.gd
+
+func _plat_trim() -> void:
+	pass
+
+func _bsn_round_hm(_k: int) -> void:
+	pass
 
 func _plat_lift(_o: PackedFloat32Array, _y0: int, _y1: int, _k: int) -> void:
 	pass

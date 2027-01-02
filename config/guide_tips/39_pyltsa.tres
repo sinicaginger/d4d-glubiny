@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="GuideTipDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/guide_tip_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+moment = 21
+times = 2
+gap = 5.0
+text = "Пыльца вспыхивает от огня"
+topic = "Бой"
+title = "Пыльца"
+note = "Земные враги и друзья осыпают пыльцой. От огня она вспыхивает, и огонь достаётся всем, кто рядом. Мокрого пыльца держит корнями, если рядом друзья воды и земли."
+state = "dust,flare"
