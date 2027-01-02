@@ -14,7 +14,7 @@ const V := "вид"                 # вместо пути: файл выбра
 const KEY := "dread"
 # раздел → [заголовок] или [файл, поля…]
 const PARTS := {
-	"Главное": [[D, "every", "strength"], ["Предупреждение днём"], [D, "warn_title", "warn_title_blind", "warn_text", "warn_line"], ["Список видов"], [V, "title"]],
+	"Главное": [[D, "every", "strength", "no_wonders"], ["Предупреждение днём"], [D, "warn_title", "warn_title_blind", "warn_text", "warn_line"], ["Список видов"], [V, "title"]],
 	"Переход": [[D, "wave_on", "wave_look"], ["Когда и как долго"], [D, "wave_hour", "wave_dawn", "wave_hush", "wave_secs", "wave_far"],
 		["Крошки и пыль"], [D, "wave_cubes", "wave_size", "wave_life", "wave_lift", "wave_glow", "wave_mist", "wave_edge", "wave_edge_dawn"]],
 	"Глаз в небе": [[D, "eye", "eye_look", "eye_size", "eye_high", "eye_follow", "eye_glow"], ["Цвета"], [D, "eye_color", "eye_rim", "eye_white", "eye_moon", "eye_star"]],

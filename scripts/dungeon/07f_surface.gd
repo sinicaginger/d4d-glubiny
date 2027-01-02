@@ -2156,7 +2156,7 @@ func _stars_set(amount: float, milky: float) -> void:
 		_stars_mat.set_shader_parameter("milky_col", dc.milky_color)
 		_stars_mat.set_shader_parameter("milky_width", dc.milky_width)
 		_stars_mat.set_shader_parameter("milky_axis", dc.milky_axis)
-		_stars_mat.set_shader_parameter("meteor_every", dc.meteor_every)
+		_stars_mat.set_shader_parameter("meteor_every", 0.0 if _dread_hush() else dc.meteor_every)
 
 func _stars_follow() -> void:
 	if _stars_mi != null and is_instance_valid(_stars_mi) and _stars_mi.visible and cam != null:
@@ -3722,7 +3722,7 @@ func _hot_dir_mtimes(live := false) -> Dictionary:
 	return out
 
 # файлы, что действуют на ходу целиком: палатка и костёр, погода, ночные чудища, истории, вид воды и костров
-const HOT_LIVE_FILES := ["res://config/ink.tres", "res://config/hero_figures/", "res://config/hero_faces/", "res://config/icons.tres", "res://config/craft.tres", "res://config/recipes/", "res://config/camp.tres", "res://config/story.tres", "res://config/story_dream_fields.tres", "res://config/tower_path.tres", "res://config/night_mobs/", "res://config/weather/", "res://config/water.tres", "res://config/fire.tres", "res://config/strike_fx.tres", "res://config/cliffs/"]
+const HOT_LIVE_FILES := ["res://config/ink.tres", "res://config/hero_figures/", "res://config/hero_faces/", "res://config/icons.tres", "res://config/craft.tres", "res://config/recipes/", "res://config/camp.tres", "res://config/story.tres", "res://config/story_dream_fields.tres", "res://config/tower_path.tres", "res://config/night_mobs/", "res://config/weather/", "res://config/water.tres", "res://config/fire.tres", "res://config/strike_fx.tres", "res://config/damage_numbers.tres", "res://config/cliffs/"]
 var _hot_live_mt := {}
 
 func _hot_live() -> void:
