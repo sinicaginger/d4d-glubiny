@@ -26,7 +26,7 @@ static func make(parts: Array, k: RealMesh) -> ArrayMesh:
 
 func done() -> ArrayMesh:
 	var hub := Node3D.new()
-	var mi := h.flush(hub)
+	var mi := h.flush(hub, true)
 	var mesh := mi.mesh as ArrayMesh if mi != null else ArrayMesh.new()
 	hub.free()
 	for q: Array in _rocks:
@@ -515,8 +515,7 @@ static func soften(vg: VoxGrid, cols: Array, glow := [], blur := 2, mat: Materia
 	arr[Mesh.ARRAY_TEX_UV2] = u2
 	arr[Mesh.ARRAY_INDEX] = ix
 	var out := ArrayMesh.new()
-	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	out.surface_set_material(0, mat if mat != null else AnimePlant.mat())
+	MeshLod.add(out, arr, mat if mat != null else AnimePlant.mat())
 	return out
 
 ## крупинка: искра, снежинка, брызга. Рисованная круглая, прежняя кубиком

@@ -60,8 +60,7 @@ func done() -> ArrayMesh:
 	arr[Mesh.ARRAY_TEX_UV] = u
 	arr[Mesh.ARRAY_TEX_UV2] = w
 	arr[Mesh.ARRAY_INDEX] = ix
-	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	out.surface_set_material(out.get_surface_count() - 1, mat())
+	MeshLod.add(out, arr, mat())
 	return out
 
 func _put(p: Vector3, nn: Vector3, col: Color, sway: float, uv: Vector2) -> void:

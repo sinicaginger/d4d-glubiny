@@ -1127,6 +1127,7 @@ func _gather_free(c: Vector2i) -> bool:
 	return true
 
 # растение из кубиков (материал → «Растение»): собирается на E, после пещеры вырастает снова
+const PLANT_SEE := 170.0      # видно за столько своих размеров
 var _plant_meshes := {}
 func _plant_spawn(md: MaterialDef, p: Vector3, turn: float, variant: int) -> void:
 	var key := "%s#%d" % [md.id, variant]
@@ -1141,6 +1142,8 @@ func _plant_spawn(md: MaterialDef, p: Vector3, turn: float, variant: int) -> voi
 	mi.rotation.y = turn
 	if md.for_craft:
 		mi.visibility_range_end = 90.0   # их много, а дальше такую мелочь не разглядеть
+	else:
+		mi.visibility_range_end = maxf(90.0, mi.mesh.get_aabb().size.length() * PLANT_SEE)   # дальше растение размером в две-три точки экрана
 	world_root.add_child(mi)
 	interacts.append({"kind": "plant", "pos": p + Vector3(0, 0.5, 0), "node": mi, "mat": md.id, "used": false})
 

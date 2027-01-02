@@ -1,0 +1,22 @@
+name: mac-perf
+on: {push: {branches: [claude/project-thread-pae70t]}}
+jobs:
+  mac:
+    runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        ver: [old, new]
+        args: ["pts=start,cliff hours=11", "pts=start hours=23,18"]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: run
+        run: |
+          curl -sSL -o g.zip https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_macos.arm64.zip
+          unzip -q g.zip -d /tmp/g; G=/tmp/g/Godot.app/Contents/MacOS/Godot; rm g.zip
+          cp .github/perf/vis.txt t_vis.gd
+          if [ "${{ matrix.ver }}" = old ]; then git fetch -q --depth 1 origin df17cf2118968f3b05104976a414da442ff1421c; git checkout -q FETCH_HEAD -- scripts shaders; rm -f scripts/common/mesh_lod.gd; fi
+          $G --headless --import > /tmp/imp.log 2>&1 || true
+          ($G --disable-vsync --resolution 1400x800 --script res://t_vis.gd -- gui=1 seed=10 span=500 parts=1 groups=1 ${{ matrix.args }} > /tmp/run.log 2>&1 & P=$!; for i in $(seq 1000); do kill -0 $P 2>/dev/null || break; sleep 1; done; kill -9 $P 2>/dev/null) || true
+          grep -a "^OK\|SCRIPT ERR\|Parse Err\|Metal" /tmp/run.log | awk '!s[$0]++' | head -c 30000

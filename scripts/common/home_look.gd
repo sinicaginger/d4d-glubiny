@@ -58,7 +58,8 @@ static func night(k: float, look: int, warm: Color) -> void:
 	_glass.set_shader_parameter("glow", k)
 	_glass.set_shader_parameter("warm", warm)
 
-func flush(root: Node3D) -> MeshInstance3D:
+## lod — с упрощениями для дали (дольше собирается: для своего дома, который строят на ходу, не нужно)
+func flush(root: Node3D, lod := false) -> MeshInstance3D:
 	if _v.is_empty() and _gv.is_empty():
 		return null
 	mat()
@@ -71,8 +72,11 @@ func flush(root: Node3D) -> MeshInstance3D:
 		a[Mesh.ARRAY_COLOR] = _c
 		a[Mesh.ARRAY_TEX_UV] = _u
 		a[Mesh.ARRAY_TEX_UV2] = _w
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
-		mesh.surface_set_material(0, _mat)
+		if lod:
+			MeshLod.add(mesh, a, _mat)
+		else:
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+			mesh.surface_set_material(0, _mat)
 	if not _gv.is_empty():
 		var a := []
 		a.resize(Mesh.ARRAY_MAX)

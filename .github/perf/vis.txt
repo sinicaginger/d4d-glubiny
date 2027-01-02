@@ -1,0 +1,203 @@
+extends SceneTree
+# видеокарта: сколько рисуется и сколько стоит каждая часть. hours=12,23 parts=1 shot=папка pts=start,cliff,ravine
+var a := {}
+var d
+var vp: RID
+var held := []
+func _initialize():
+	for s in OS.get_cmdline_user_args(): a[s.get_slice("=",0)] = s.get_slice("=",1)
+	run.call_deferred()
+func settle():
+	for i in 6000:
+		await process_frame
+		if i > 40 and d._surf_queue.is_empty() and d._surf_jobs.is_empty() and d._surf_redo.is_empty(): return
+func ms(n: int) -> float:
+	for i in 2: await process_frame
+	var l := []
+	var t0 := Time.get_ticks_usec()
+	while l.size() < n or Time.get_ticks_usec()-t0 < int(a.get("span","0"))*1000:
+		var u := Time.get_ticks_usec(); await process_frame; l.append((Time.get_ticks_usec()-u)/1000.0)
+	l.sort(); return l[l.size()/2]
+func info(t) -> Array:
+	return [RenderingServer.viewport_get_render_info(vp,t,RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME), RenderingServer.viewport_get_render_info(vp,t,RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME)/1000]
+func run():
+	var G = root.get_node("Game")
+	Engine.max_fps = 0; vp = root.get_viewport_rid()
+	for p in ["prologue","story_dream_fields","angel"]:
+		if ResourceLoader.exists("res://config/%s.tres" % p):
+			var r = load("res://config/%s.tres" % p); held.append(r)
+			if "enabled" in r: r.enabled = false
+			if "dream" in r: r.dream = false
+	G.cfg.load_screen = false; G.cfg.test_on_start = false; G.cfg.god_unseen = true
+	G.cfg.test_on = true; G.cfg.god_immortal = true
+	RenderingServer.render_loop_enabled = false
+	root.disable_3d = true
+	load("res://scripts/common/shader_warm.gd")._asked = true
+	G.hero_put("bench", {"name":"Замер","cls":"warrior","level":10})
+	var ws: Array = G.list_worlds()
+	var slot: String = G.last_world() if not ws.is_empty() else G.new_world("bench", {"seed":10,"size":1024})
+	G.enter_world(slot, "bench")
+	while current_scene == null or not ("surf_lod" in current_scene) or not current_scene.is_node_ready(): await process_frame
+	d = current_scene
+	for i in 60: await process_frame
+	d._set_scr("play")
+	await settle()
+	if a.has("save"): d._hero_save()
+	print("OK загружено ", Time.get_ticks_msec()/1000.0, " ", RenderingServer.get_video_adapter_name(), " ", root.size, " ", root.scaling_3d_scale, " утёс ", d.cliff.get("cell") if "cliff" in d else 0, " расщелина ", d.ravine.get("cell") if "ravine" in d else 0)
+	for h in String(a.get("hours","11")).split(","):
+		for pt in String(a.get("pts","start")).split(","):
+			var c = null
+			if pt == "cliff": c = d.cliff.get("cell")
+			elif pt == "ravine": c = d.ravine.get("cell")
+			elif pt.contains(";"): c = Vector2i(int(pt.get_slice(";",0)), int(pt.get_slice(";",1)))
+			RenderingServer.render_loop_enabled = false; root.disable_3d = true
+			if c != null:
+				if pt in ["cliff","ravine"]: c += Vector2i(0, 9)
+				var p: Vector3 = d._cc(c); p.y = d._surf_raw(p.x,p.z)+1.2; d.player.global_position = p; d.orb_yaw = 0.0
+			d.day_time = float(h)/24.0
+			for i in 20: d._set_scr("play"); await process_frame
+			await settle()
+			for i in 250: d._set_scr("play"); await process_frame   # тела, стаи
+			d.day_time = float(h)/24.0
+			RenderingServer.render_loop_enabled = true; root.disable_3d = false
+			for i in 12: d._set_scr("play"); await process_frame
+			paused = true
+			var m: float = await ms(7) if a.has("gui") else 0.0
+			print("OK == %s %sч кадр %.0f мс видно %s тени %s узлов %d" % [pt, h, m, info(0), info(1), int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))])
+			if a.has("shot"): root.get_texture().get_image().save_png("%s/%s_%s.png" % [a["shot"], pt.replace(";","_"), h])
+			if a.has("parts"): await parts(m)
+			if a.has("list"): list()
+			if a.has("who"): who()
+			if a.has("toon"): toon()
+			if a.has("inside"): inside()
+			if a.has("groups"): await groups()
+			paused = false
+	print("OK конец"); d._surf_wait_all(); OS.kill(OS.get_process_id())
+func parts(full: float):
+	var P = load("res://scripts/common/gpu_probe.gd").new(); P.d = d; root.add_child(P)
+	var was: float = full
+	var i0 := info(0); var i1 := info(1)
+	for r in P._parts(root):
+		r[1].call(); var w: float = await ms(5); var j0 := info(0); var j1 := info(1); P._undo()
+		var b: float = await ms(3)
+		print("OK   %-34s %5.1f мс %4.1f%%  вызовы %d+%d тыс.треуг %d+%d" % [r[0], (was+b)/2-w, 100*((was+b)/2-w)/((was+b)/2), i0[0]-j0[0], i1[0]-j1[0], i0[1]-j0[1], i1[1]-j1[1]]); was = b
+	P.queue_free()
+# что рисуется: по видам, треугольники всех видимых
+func list():
+	var o := {}
+	for n in d.find_children("*","GeometryInstance3D",true,false):
+		if not n.is_visible_in_tree(): continue
+		var t := 0; var k := ""
+		if n is MultiMeshInstance3D and n.multimesh and n.multimesh.mesh:
+			var c = n.multimesh.visible_instance_count; if c < 0: c = n.multimesh.instance_count
+			t = tri(n.multimesh.mesh)*c; k = "MM "
+		elif n is MeshInstance3D and n.mesh: t = tri(n.mesh)
+		elif n is GPUParticles3D: k = "P "; t = n.amount
+		else: continue
+		if n.visibility_range_end > 0 and d.cam.global_position.distance_to(n.global_position) > n.visibility_range_end: continue
+		k += RegEx.create_from_string("[0-9@_]+").sub(str(d.get_path_to(n)).replace("world_root/",""), "", true).left(70)
+		if not o.has(k): o[k] = [0,0,0]
+		o[k][0] += 1; o[k][1] += t; o[k][2] += 1 if n.cast_shadow != 0 else 0
+	var ks := o.keys(); ks.sort_custom(func(x,y): return o[x][0] > o[y][0])
+	for k in ks.slice(0,22): print("OK  по числу ", k, " ", o[k])
+	ks.sort_custom(func(x,y): return o[x][1] > o[y][1])
+	for k in ks.slice(0,22): print("OK  по треуг ", k, " ", o[k][0], " шт ", o[k][1]/1000, " тыс, с тенью ", o[k][2])
+var tc := {}
+func tri(m: Mesh) -> int:
+	if tc.has(m): return tc[m]
+	var t := 0
+	for i in m.get_surface_count():
+		if m is ArrayMesh:
+			var l = m.surface_get_array_index_len(i); t += (l if l > 0 else m.surface_get_array_len(i))/3
+		else: t += 2
+	tc[m] = t; return t
+
+func sh(n) -> String:
+	var m = n.material_override
+	if m == null and n is MeshInstance3D and n.mesh and n.mesh.get_surface_count() > 0: m = n.get_active_material(0)
+	if m is ShaderMaterial and m.shader: return m.shader.resource_path.get_file() if m.shader.resource_path != "" else m.shader.code.left(60).replace("\n"," ")
+	return str(m).left(30) if m == null else m.get_class()
+# все видимые вещи по шейдеру и по ветке: сколько стоит каждая группа
+func groups(min_pct := 0.7):
+	var skip := {}
+	for by in ["шейдер","ветка"]:
+		var o := {}
+		for n in d.find_children("*","GeometryInstance3D",true,false):
+			if not n.is_visible_in_tree(): continue
+			var q = n
+			while q.get_parent() != d.world_root and q.get_parent() != d and q.get_parent() != null: q = q.get_parent()
+			var k: String = (n.get_class() + " " + sh(n)) if by == "шейдер" else RegEx.create_from_string("[0-9@_]+").sub(str(q.name)+":"+q.get_class()+(":"+sh(n)),"",true)
+			if not o.has(k): o[k] = []
+			o[k].append(n)
+		var i0 := info(0); var i1 := info(1); var was: float = await ms(3); var rows := []
+		for k in o:
+			for n in o[k]: n.visible = false
+			await process_frame; await process_frame
+			var j0 := info(0); var j1 := info(1)
+			if i0[0]-j0[0]+i1[0]-j1[0] > 0:
+				var w: float = await ms(3)
+				for n in o[k]: n.visible = true
+				var b: float = await ms(3); rows.append([(was+b)/2-w, "%s (%d)  %.1f%%  вызовы %d+%d тыс.треуг %d+%d" % [k.left(90), o[k].size(), 100*((was+b)/2-w)/was, i0[0]-j0[0], i1[0]-j1[0], i0[1]-j0[1], i1[1]-j1[1]]]); was = b
+			else:
+				for n in o[k]: n.visible = true
+		rows.sort_custom(func(x,y): return x[0]>y[0])
+		for r in rows.slice(0,26): print("OK  ", by, " ", r[1])
+
+# что из одиночных вещей попадает в кадр: путь, расстояние, размер на экране (доля высоты), треугольники
+func inside():
+	var fr: Array = d.cam.get_frustum(); var o := {}
+	for n in d.find_children("*","MeshInstance3D",true,false):
+		if not n.is_visible_in_tree() or n.mesh == null: continue
+		var k0 := sh(n)
+		if k0 in ["ground_blades.gdshader","ground_smooth.gdshader"]: continue
+		var b: AABB = n.global_transform * n.get_aabb(); var c := b.get_center(); var r := b.size.length()*0.5
+		var out := false
+		for p in fr:
+			if p.distance_to(c) > r: out = true
+		if out: continue
+		var di: float = d.cam.global_position.distance_to(c)
+		if n.visibility_range_end > 0 and di > n.visibility_range_end: continue
+		var path := str(d.get_path_to(n)).split("/")
+		var q = n; var nm := ""
+		while q != d and q != null:
+			if not str(q.name).begins_with("@") and not str(q.name).begins_with("_"): nm = str(q.name)+"/"+nm
+			if q.get_script() and q.get_script().resource_path != "": nm = "["+q.get_script().resource_path.get_file()+"]"+nm
+			q = q.get_parent()
+		var k := k0.left(24)+" "+nm.left(70)+" "+str(snappedf(di,40))
+		if not o.has(k): o[k] = [0,0,0.0]
+		o[k][0]+=1; o[k][1]+=tri(n.mesh); o[k][2]=maxf(o[k][2], r/di)
+	var ks := o.keys(); ks.sort_custom(func(x,y): return o[x][1]>o[y][1])
+	for k in ks.slice(0,45): print("OK  в кадре ", k, " шт ", o[k][0], " треуг ", o[k][1], " размер %.3f" % o[k][2])
+
+# невидимо мелкие или далёкие вещи без предела видимости: кто они (вид взаимодействия, корень, сетка)
+func who():
+	var by := {}
+	for it in d.interacts:
+		if it.get("node") is Node: by[it["node"]] = str(it.get("kind","?"))+"/"+str(it.get("item", it.get("plant", it.get("t", ""))) ).left(24)
+	var o := {}
+	for n in d.find_children("*","MeshInstance3D",true,false):
+		if not n.is_visible_in_tree() or n.mesh == null or n.visibility_range_end > 0: continue
+		var q = n; var rng := false; var w := ""; var top := ""
+		while q != null and q != d:
+			if q is GeometryInstance3D and q.visibility_range_end > 0: rng = true
+			if by.has(q): w = by[q]
+			if q.get_parent() == d.world_root: top = str(q.name)
+			q = q.get_parent()
+		var b: AABB = n.global_transform * n.get_aabb()
+		var k := RegEx.create_from_string("[0-9@_]+").sub("%s | %s | %s" % [sh(n).left(40), w, top],"",true)
+		if not o.has(k): o[k] = [0,0,0.0,0.0]
+		var t := tri(n.mesh); o[k][0]+=1; o[k][1]+=t; o[k][2]=maxf(o[k][2],b.size.length()/2); o[k][3] = maxf(o[k][3], d.cam.global_position.distance_to(b.get_center()))
+	var ks := o.keys(); ks.sort_custom(func(x,y): return o[x][1]>o[y][1])
+	for k in ks.slice(0,45): print("OK  кто ", k, " шт ", o[k][0], " треуг ", o[k][1], " радиус до %.1f, до %d м" % [o[k][2], o[k][3]])
+
+func toon():
+	for n in d.find_children("*","MeshInstance3D",true,false):
+		if not n.is_visible_in_tree() or n.mesh == null or n.visibility_range_end > 0 or sh(n) != "home_toon.gdshader": continue
+		var c: Vector2i = d._cell_of(n.global_position); var best := ""; var bd := 99.0
+		for m in d.surf_marks:
+			var di := Vector2(m["cell"]-c).length()
+			if di < bd: bd = di; best = str(m["kind"]) + " " + str(m.get("name", m.get("find","")))
+		var at := ""
+		for it in d.interacts:
+			if it["pos"] is Vector3 and it["pos"].distance_to(n.global_position) < 3.0: at += str(it["kind"])+" "
+		print("OK  toon ", c, " ", tri(n.mesh), " ", n.get_aabb().size.snappedf(0.1), " ", best, " ", bd, " [", at.left(60), "] ", n.get_child_count(), " ", d.surf_props.get(c), " ", n.get_parent().get_parent())
