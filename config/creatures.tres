@@ -6,3 +6,4 @@
 script = ExtResource("1")
 enabled = true
 tame = false
+traits = false

@@ -865,7 +865,7 @@ func _cr_befriend(c: Dictionary) -> void:
 		_cr_making = true
 		_cr_hearts(k.id, 15)
 		_cr_making = false
-		_say(_crd().again_text % k.title, 2.5)
+		_say(_cr_again_text(c), 2.5)
 		if c["rare"]:
 			if not _news("creature_color", "album", k.title, k.id, int(k.id.begins_with("m:"))):
 				_log("%s: теперь есть и редкий окрас, включается в альбоме" % k.title, Color(1.0, 0.95, 0.7))
@@ -874,6 +874,10 @@ func _cr_befriend(c: Dictionary) -> void:
 	_cr_gone(c, false)
 	_cr_joined(k.id, lk.position, lk.rotation.y)
 	_hero_save()
+
+# что сказать, когда подружились с таким же ещё раз → 13i_traits.gd
+func _cr_again_text(c: Dictionary) -> String:
+	return _crd().again_text % (c["def"] as CreatureDef).title
 
 # → 12n2_friends.gd
 # сколько друзей может идти рядом → 12z9n2_pals.gd
