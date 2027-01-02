@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="FriendTraitDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/friend_trait_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "cool"
+title = "освежает"
+text = "Рядом с ним прохладно даже в песках"
+often = 3.0
+does = 1
+power = 0.5
+not_with = Array[String](["warm"])
+not_help = Array[int]([7, 8])
+not_element = Array[int]([1])

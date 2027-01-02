@@ -895,6 +895,7 @@ func _biomes_of(land: Dictionary) -> PackedStringArray:
 
 # раскладка земли этого мира (opts "land") поверх world.tres
 func land_apply(wd: WorldDef, land: Dictionary) -> void:
+	wd.round_late = 0.0 if land.is_empty() or land.has("round_tops") else wd.round_tops   # мир начат до скругления вершин
 	for k: String in LAND:
 		wd.set(k, land.get(k, LAND[k]))
 	for k: String in LAND_NEW:

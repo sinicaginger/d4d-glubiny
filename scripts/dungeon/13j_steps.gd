@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/13h_tracks.gd"
+extends "res://scripts/dungeon/13i_traits.gd"
 # ГЛУБИНЫ · подземелье · СЛЕДЫ НА ПЕСКЕ И СНЕГУ (config/steps.tres, StepsDef): герой, враги, друзья, звери, птицы, колёса.
 # Все следы — один MultiMesh по кругу: новый ложится на место самого старого. Тают они в шейдере (step_print.gdshader), поэтому
 # лежащий след не стоит ничего, а процессору остаётся смотреть, кто рядом сделал шаг. Никого не двигает и ничего не сохраняет.
@@ -103,7 +103,7 @@ func _ft_slow(d: StepsDef) -> void:
 			if not f.has("sit"):
 				_ft_beast(f, d.life, pp, far)
 		for c: Dictionary in cr_wild:
-			if not c.has("trk"):      # за редким зверем тянутся свои следы (13h_tracks.gd)
+			if not c.has("trk"):      # за редким зверем тянутся свои следы (13i_traits.gd)
 				_ft_beast(c, d.life_mobs, pp, far)
 		for g: Variant in [_giant, _giant_kid]:
 			if is_instance_valid(g) and not (g as SnowGiant).step.is_connected(_ft_giant):

@@ -460,7 +460,9 @@ func _fr_live(f: Dictionary, i: int, delta: float) -> void:
 	var able := not _fr_out(f)
 	if able and _crd().fight and d.fight > 0.0 and pv.length() < 12.0 and _fr_fight(f, delta):
 		return
-	if able and d.help == 5 and _crd().help and pv.length() < 12.0 and _fr_seek(f, delta):
+	if able and pv.length() < 12.0 and _fr_job(f, delta):
+		return
+	if able and not _fr_finds(f).is_empty() and _crd().help and pv.length() < 12.0 and _fr_seek(f, delta):
 		return
 	# просто рядом: бежит с той же скоростью, что и герой, и понемногу подтягивается к своему месту
 	var goal := _fr_spot(i)
@@ -495,6 +497,14 @@ func _fr_live(f: Dictionary, i: int, delta: float) -> void:
 	lk.look_yaw = angle_difference(lk.rotation.y, face) if fmod(float(f["idle"]), 9.0) < 5.0 else 0.0
 	lk.eat = 1.0 if d.hover <= 0.0 and fmod(float(f["idle"]), 13.0) > 9.5 else 0.0
 	lk.step(delta, 0.0)
+
+# дело, которым он занят сейчас: рубит с героем, откапывает тайник. true — занят → 13i_traits.gd
+func _fr_job(_f: Dictionary, _delta: float) -> bool:
+	return false
+
+# что он умеет находить: виды из interacts. Пусто — ничего
+func _fr_finds(f: Dictionary) -> Array:
+	return FR_FIND if (f["def"] as CreatureDef).help == 5 else []
 
 # к точке со скоростью до sp; true — пришёл
 func _fr_go(f: Dictionary, goal: Vector3, sp: float, delta: float) -> bool:
@@ -666,7 +676,7 @@ func _fr_seek(f: Dictionary, delta: float) -> bool:
 		f["find_t"] = 6.0
 		var bd := see
 		for q: Dictionary in interacts:
-			if not FR_FIND.has(String(q["kind"])) or bool(q.get("used", false)) or bool(q.get("open", false)) or q.has("fr_told"):
+			if not _fr_finds(f).has(String(q["kind"])) or bool(q.get("used", false)) or bool(q.get("open", false)) or q.has("fr_told"):
 				continue
 			var far := (q["pos"] as Vector3).distance_to(player.global_position)
 			if far < bd and far > 3.0:

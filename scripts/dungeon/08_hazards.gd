@@ -449,6 +449,7 @@ func _make_stalactite(c: Vector2i, forced := false) -> void:
 		m.mesh = cm
 		m.material_override = _mat((theme["cave"] as Color).darkened(0.1))
 		m.position = Vector3(p.x, h - 0.65, p.z)
+		call("_cv_fang", m, 1.3, 0.35, theme["cave"], true)
 		world_root.add_child(m)
 		stalactites.append({"node": m, "state": "idle", "t": 0.0, "base": m.position, "vy": 0.0})
 

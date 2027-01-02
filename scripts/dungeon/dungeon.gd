@@ -1,6 +1,6 @@
-extends "res://scripts/dungeon/13i_steps.gd"
+extends "res://scripts/dungeon/13j_steps.gd"
 # ГЛУБИНЫ · подземелье · главный скрипт сцены: ввод и игровой цикл
-# Цепочка файлов: 01_data → 02_api → … → 13_hud → 13b_voxel_sprites → 13b2_news → 13c_menu → 13d_wheel → 13e_guide → 13f_strike_fx → 13g_damage_numbers → 13g_juicy → 13h_tracks → 13i_steps → dungeon.gd (каждый расширяет предыдущий).
+# Цепочка файлов: 01_data → 02_api → … → 13_hud → 13b_voxel_sprites → 13b2_news → 13c_menu → 13d_wheel → 13e_guide → 13f_strike_fx → 13g_damage_numbers → 13g_juicy → 13h_tracks → 13i_traits → 13j_steps → dungeon.gd (каждый расширяет предыдущий).
 
 # ───────────────────────── ЭКРАНЫ И МЕНЮ ─────────────────────────
 
@@ -436,9 +436,10 @@ func _physics_process(delta: float) -> void:
 		stat_notes.pop_front()
 	shake = maxf(0.0, shake - delta * 2.0)
 	focus_t = maxf(0.0, focus_t - delta)
+	var torch_e: float = _cv().torch if _cv_on() else 1.7
 	for i in range(torch_lights.size()):
 		if is_instance_valid(torch_lights[i]):
-			torch_lights[i].light_energy = 1.7 + sin(_ts * 9.0 + float(i) * 1.7) * 0.2 + sin(_ts * 23.0 + float(i)) * 0.1
+			torch_lights[i].light_energy = torch_e + sin(_ts * 9.0 + float(i) * 1.7) * 0.2 + sin(_ts * 23.0 + float(i)) * 0.1
 	if world_root.get_child_count() > 0:
 		_update_fx(delta)
 	if not _live():
@@ -2031,7 +2032,7 @@ func _audio_ctx(delta: float) -> void:
 	_snd.tick(delta)
 
 func _step_sound(at: Vector3) -> void:
-	_ft_hero(at)      # след на песке и снегу (13i_steps.gd)
+	_ft_hero(at)      # след на песке и снегу (13j_steps.gd)
 	if _snd != null:
 		_snd.step(at)
 

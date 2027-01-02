@@ -283,15 +283,22 @@ func _car_frame(delta: float) -> void:
 	var d := _cr_def(id)
 	if d == null or not cr_book.has(id):
 		return
-	if _fh_name_ui == null:
-		_fh_name_ui = FriendName.new()
-		hud_layer.add_child(_fh_name_ui)
-		_fh_name_ui.done.connect(_fh_named)
+	_fh_window()
 	_fh_name_ui.set_meta("id", id)
 	var f := {"id": id, "def": d}
 	var pic := _fh_face(f)
 	_set_scr("frname")
-	_fh_name_ui.ask(d.title, pic)
+	_fh_name_ui.ask(d.title, pic, _fh_notes(id))
+
+func _fh_window() -> void:
+	if _fh_name_ui == null:
+		_fh_name_ui = FriendName.new()
+		hud_layer.add_child(_fh_name_ui)
+		_fh_name_ui.done.connect(_fh_named)
+
+# что ещё рассказать о новом друге: [[слово, пояснение]] → 13i_traits.gd
+func _fh_notes(_id: String) -> Array:
+	return []
 
 func _fh_named(t: String) -> void:
 	if scr != "frname":

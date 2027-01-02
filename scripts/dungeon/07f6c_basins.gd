@@ -460,23 +460,82 @@ func _bsn_round(r: float) -> void:
 # То же по подробной карте высот: гребень дюны или край уступа, вставший на самый верх холма, снова делает его острым.
 # Дюны и уступы на ровном месте ниже порога и не меняются. Стены плато не трогаем
 func _bsn_round_hm(k: int) -> void:
-	var r := _wdef().round_tops * 0.7
+	if _wdef().round_tops > 0.0 and _bsn_on():
+		_bsn_round_pass(k, _wdef().round_tops * 0.7, PackedFloat32Array())
+
+# В мире, начатом до скругления, вершины скругляются уже после дорог и пещер: всё, что построила игра и сам игрок, стоит на прежней высоте
+func _bsn_round_old() -> void:
+	var r := _wdef().round_late
 	if r <= 0.0 or not _bsn_on():
 		return
+	var t0 := Time.get_ticks_msec()
+	var n := MAP_W * MAP_H
+	var busy := PackedFloat32Array()
+	busy.resize(n)
+	for i in n:
+		# дороги, стены плато и ровные площадки
+		if not plat_b.is_empty() and plat_b[i] % 2 == 1 or surf_road.size() == n and surf_road[i] != 0 or i % MAP_W > 0 and i >= MAP_W and absf(floor_h[i] - floor_h[i - 1]) + absf(floor_h[i] - floor_h[i - MAP_W]) < 0.002:
+			busy[i] = 1.0
+	var spots: Array = []      # [клетка, сколько клеток вокруг]
+	for c: Vector2i in surf_props:
+		spots.append([c, 1])
+	for c: Dictionary in surf_caves:
+		spots.append_array([[c["cell"], 9], [c["front"], 5]])
+	for c: Dictionary in surf_villages:
+		spots.append([c["cell"], 14])
+	spots.append([village_cell, int(_wdef().village_radius) + 6])
+	for h: Dictionary in _bsn_list("homes"):
+		spots.append([Vector2i(int(h["cell"][0]), int(h["cell"][1])), 9])
+	for h: Dictionary in _bsn_list("yard") + _bsn_list("garden"):
+		spots.append([_cell_of(Vector3(float(h["x"]), 0.0, float(h["z"]))), 4])
+	for h: Dictionary in _bsn_list("dropped"):
+		spots.append([_cell_of(Vector3(float(h["at"][0]), 0.0, float(h["at"][2]))), 3])
+	for s: Array in spots:
+		var c: Vector2i = s[0]
+		var q: int = s[1]
+		for y in range(maxi(c.y - q, 0), mini(c.y + q + 1, MAP_H)):
+			for x in range(maxi(c.x - q, 0), mini(c.x + q + 1, MAP_W)):
+				busy[y * MAP_W + x] = 1.0
+	busy = _bsn_low(busy, 8.0)
+	for i in n:
+		busy[i] = 1.0 - smoothstep(0.03, 0.35, busy[i])
+	var k := surf_hn / MAP_W
+	_bsn_round_pass(k, r, busy)
+	_bsn_round_pass(k, r * 0.7, busy)
+	_bsn_late = true
+	print("Вершины скруглены в начатом мире: %d мс" % (Time.get_ticks_msec() - t0))
+
+# высоты клеток меняются в самом конце: по ним игра выбирает, где что поставить, и деревья, вышки и находки остаются на прежних местах
+var _bsn_late := false
+func _bsn_round_done() -> void:
+	if not _bsn_late:
+		return
+	_bsn_late = false
+	var k := surf_hn / MAP_W
+	for y in MAP_H:
+		for x in MAP_W:
+			floor_h[y * MAP_W + x] = surf_hm[(y * k + k / 2) * surf_hn + x * k + k / 2]
+
+func _bsn_list(key: String) -> Array:
+	return sv.get(key, []) if sv.get(key) is Array else []
+
+# free — насколько землю здесь можно менять, 0…1 по клеткам. Пусто — везде
+func _bsn_round_pass(k: int, r: float, free: PackedFloat32Array) -> void:
 	var hm := surf_hm
 	var mid := PackedFloat32Array()
 	mid.resize(MAP_W * MAP_H)
 	for i in mid.size():
 		mid[i] = hm[((i / MAP_W) * k + k / 2) * surf_hn + (i % MAP_W) * k + k / 2]
 	var low := _bsn_low(mid, r)
-	var e := _plat_e
+	var e := _plat_e if free.is_empty() else PackedFloat32Array()     # в готовом мире стены плато уже отмечены занятыми
 	surf_hm = _join_f(_par(MAP_H, func(y0: int, y1: int) -> PackedFloat32Array:
 		var o0 := y0 * k * surf_hn
 		var o := hm.slice(o0, y1 * k * surf_hn)
 		for cy in range(y0, y1):
 			for cx in MAP_W:
 				var c := cy * MAP_W + cx
-				if mid[c] < low[c] or not e.is_empty() and absf(e[c]) < PLAT_EDGE + 9.0:
+				var w := free[c] if not free.is_empty() else 1.0
+				if w <= 0.0 or mid[c] < low[c] or not e.is_empty() and absf(e[c]) < PLAT_EDGE + 9.0:
 					continue
 				for jj in k:
 					var row := (cy * k + jj) * surf_hn + cx * k - o0
@@ -488,7 +547,7 @@ func _bsn_round_hm(k: int) -> void:
 						var top := lerpf(lerpf(low[q], low[q + 1], tx), lerpf(low[q + MAP_W], low[q + MAP_W + 1], tx), fy - int(fy)) + 1.2
 						var h := o[row + ii]
 						if h > top:
-							o[row + ii] = top + 1.0 - exp(top - h)
+							o[row + ii] = lerpf(h, top + 1.0 - exp(top - h), w)
 		return o))
 
 func _bsn_big(a: PackedFloat32Array, w: int, h: int) -> PackedFloat32Array:
