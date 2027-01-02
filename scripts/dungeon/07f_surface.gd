@@ -2156,7 +2156,7 @@ func _stars_set(amount: float, milky: float) -> void:
 		_stars_mat.set_shader_parameter("milky_col", dc.milky_color)
 		_stars_mat.set_shader_parameter("milky_width", dc.milky_width)
 		_stars_mat.set_shader_parameter("milky_axis", dc.milky_axis)
-		_stars_mat.set_shader_parameter("meteor_every", dc.meteor_every)
+		_stars_mat.set_shader_parameter("meteor_every", 0.0 if _dread_hush() else dc.meteor_every)
 
 func _stars_follow() -> void:
 	if _stars_mi != null and is_instance_valid(_stars_mi) and _stars_mi.visible and cam != null:
