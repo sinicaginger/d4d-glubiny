@@ -142,7 +142,8 @@ func _up_next(it: Dictionary) -> Dictionary:
 	var at := _gear().foe_level
 	var lv := _thing_lvl(it)
 	var to := maxf(lv, float(at[mini(t + 1, at.size() - 1)]) if not at.is_empty() else 1.0)
-	var k := (1.0 + 0.16 * (to - 1.0) + 0.22 * float(t + 1)) / (1.0 + 0.16 * (lv - 1.0) + 0.22 * float(t))
+	var r := int(it.get("rarity", 0))      # как считает _make_weapon: сила места и редкость; редкая вещь не должна множить своё дважды
+	var k := (1.0 + 0.16 * (to - 1.0) + 0.22 * float(maxi(r, t + 1))) / (1.0 + 0.16 * (lv - 1.0) + 0.22 * float(maxi(r, t)))
 	for f: String in ["dmg", "armor"]:
 		if it.has(f):
 			o[f] = snappedf(float(it[f]) * k, 0.1)
