@@ -1,5 +1,7 @@
 [gd_resource type="Resource" script_class="SurfaceBiomeDef" format=3 uid="uid://d0gytldbomo6q"]
 
+[ext_resource type="Resource" path="res://config/cliffs/13_paint_slabs_warm.tres" id="lab_13_paint_slabs_warm"]
+[ext_resource type="Resource" path="res://config/cliffs/15_paint_rounds.tres" id="lab_15_paint_rounds"]
 [ext_resource type="Resource" path="res://config/cliffs/13_paint_slabs_warm.tres" id="cl"]
 [ext_resource type="Script" uid="uid://bx5d1p1hisi58" path="res://scripts/config/surface_biome_def.gd" id="1"]
 [ext_resource type="Script" uid="uid://1xylwqwo1pr0" path="res://scripts/config/rock_def.gd" id="1_aq7wj"]
@@ -18,5 +20,6 @@ flowers = 0.035
 grass_tufts = 0.08
 camp_kinds = Array[String](["slime"])
 tree_chance = 0.0
-cliff_look = ExtResource("cl")
+rock_chance = 0.095
+cliff_look = ExtResource("lab_13_paint_slabs_warm")
 field_mobs = Array[String](["slime", "stump", "stump", "ember"])

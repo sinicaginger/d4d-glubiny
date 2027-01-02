@@ -38,4 +38,5 @@ cliff_tex = ExtResource("1_oklcj")
 cliff_normal = ExtResource("1_dr85b")
 cliff_size = 5.0
 cliff_turn = 1.0
+rock_chance = 0.055
 cliff_look = ExtResource("cl")

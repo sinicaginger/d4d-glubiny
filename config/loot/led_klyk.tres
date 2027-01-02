@@ -6,6 +6,7 @@
 script = ExtResource("1")
 element = 2
 title = "Ледяной клык"
+cold = true
 description = "В руке не тает."
 icon = "lt_led_klyk"
 kind = 0

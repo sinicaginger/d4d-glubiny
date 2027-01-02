@@ -4,3 +4,16 @@
 
 [resource]
 script = ExtResource("1")
+menu = 1
+windows = 1
+hud = 1
+air_shadow = Color(0, 0, 0, 0.7490196)
+bar_style = 1
+hp = Color(0.23921572, 0.92941177, 0.29044124, 1)
+bar = 4.0
+menu_gap = 6
+menu_font = 28
+pause_title = Vector2i(0, -120)
+friends_move = Vector2i(4, 16)
+friends_size = 1.1
+friends_gap = 12

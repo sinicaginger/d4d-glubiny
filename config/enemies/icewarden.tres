@@ -179,6 +179,7 @@ phase = 0.5
 [resource]
 script = ExtResource("1")
 nature = 2
+made = 4
 id = "icewarden"
 title = "Мёрзлый дозорный"
 hp = 30.0

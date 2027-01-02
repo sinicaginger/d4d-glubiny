@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 title = "Гайка на палец"
+made = 2
 description = "Резьба внутрь, не снимается. Шутка, снимается."
 icon = "lt_gayka"
 places = Array[String](["trakt", "wastes", "home"])

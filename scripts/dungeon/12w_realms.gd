@@ -684,7 +684,7 @@ func _rm_map(origin: Vector2, cell_px: float, clip: Rect2) -> void:
 	var busy: Array[Rect2] = []
 	for sp: Array in get("_map_spots"):   # значки и подписи мест не закрывать
 		busy.append(Rect2((sp[0] as Vector2) - Vector2.ONE * 11.0, Vector2.ONE * 22.0))
-		if String(sp[1]) in ["village", "wtower", "shelter", "captured", "castle", "keep", "great_tree", "chapel"] and String(sp[2]) != "":
+		if String(sp[1]) in ["village", "wtower", "shelter", "captured", "castle", "keep", "great_tree", "chapel", "cliff"] and String(sp[2]) != "":
 			busy.append(call("_map_word", sp[0], 8.0, String(sp[2]), clip))
 	var known := {}   # где был и что рядом: чтобы было видно, куда идти дальше
 	for r: Dictionary in realms:

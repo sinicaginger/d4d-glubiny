@@ -6,6 +6,7 @@
 script = ExtResource("1")
 element = 2
 title = "Жёлтый дождевик"
+made = 1
 description = "Капли с него скатываются сами."
 icon = "lt_dozhdevik"
 kind = 3

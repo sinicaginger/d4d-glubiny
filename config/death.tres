@@ -4,3 +4,6 @@
 
 [resource]
 script = ExtResource("1")
+lose_belt = false
+lose_worn = false
+morning = true

@@ -611,12 +611,16 @@ func _sg_h(px: float, pz: float) -> float:
 			return h - _lk_vs
 	return h
 
-# стена плато: видимая земля отступает вглубь на полтора метра, за глыбы. Иначе вдали, где сетка крупнее, она торчала бы между ними
+# стена плато: видимая земля отступает вглубь на полтора метра, за глыбы. Иначе вдали, где сетка крупнее, она торчала бы между ними.
+# У подножия стены точки на самом её склоне тоже опускаются: оставаясь на своей высоте среди опущенных, они торчали острыми зубцами до трёх метров
 func _sg_sunk(x: int, z: int, h: float) -> float:
 	var low := h
+	var high := h
 	for o: Vector2i in SG_SUNK:
-		low = minf(low, surf_hm[clampi(z + o.y, 0, surf_hn - 1) * surf_hn + clampi(x + o.x, 0, surf_hn - 1)])
-	return low if h - low > 3.0 else h
+		var v := surf_hm[clampi(z + o.y, 0, surf_hn - 1) * surf_hn + clampi(x + o.x, 0, surf_hn - 1)]
+		low = minf(low, v)
+		high = maxf(high, v)
+	return low if h - low > (0.8 if high - low > 5.0 else 3.0) else h
 
 # кусок 16×16 м. Зовётся из потоков: карту высот только читает
 func _sg_chunk(key: Vector2i, step: int, sb: RefCounted) -> void:
@@ -716,6 +720,8 @@ func _sg_chunk(key: Vector2i, step: int, sb: RefCounted) -> void:
 # меняется ползунком сразу. Щелей нет: сторона клетки делится по своей длине, одинаково для обоих соседей,
 # а там, где скала кончается, выдвигать нечего. Столкновения прежние — по карте высот.
 
+const SG_SIDES: Array[Vector2i] = [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1)]
+const SG_SOFT := 3.2      # рельеф берётся мягче сетки во столько раз, как и в шейдере: иначе точка через одну торчит зубом
 const SG_AROUND: Array[Vector2i] = [Vector2i(-1, -1), Vector2i(0, -1), Vector2i(-1, 0), Vector2i(0, 0)]   # клетки вокруг вершины
 
 # какие клетки куска делить (пусто — ни одной)
@@ -761,6 +767,25 @@ func _sg_wall_n(x: int, z: int) -> Vector2:
 	g /= -sum
 	return g / sqrt(g.length_squared() + 1.0)
 
+# сколько места рельефу у вершины, 0..1. Где стена круто поворачивает (угол, тонкий гребень), соседние точки двигались бы навстречу
+# друг другу и проходили насквозь: треугольники выворачивались и торчали острыми пиками. То же у самого края скалы
+func _sg_room(x: int, z: int) -> float:
+	var hn := surf_hn
+	var me := _sg_wall_n(x, z)
+	var turn := 0.0
+	var least := 1.0
+	var edge := cos(deg_to_rad(sg_def.rock_angle))
+	for q: Vector2i in SG_SIDES:
+		var i := clampi(x + q.x, 1, hn - 2)
+		var j := clampi(z + q.y, 1, hn - 2)
+		turn = maxf(turn, me.distance_squared_to(_sg_wall_n(i, j)))
+		var c := j * hn + i
+		var gx := surf_hm[c - 1] - surf_hm[c + 1]
+		var gz := surf_hm[c - hn] - surf_hm[c + hn]
+		least = minf(least, 1.0 - smoothstep(edge - 0.2, edge + 0.02, 2.0 * HM_RES / sqrt(gx * gx + gz * gz + 4.0 * HM_RES * HM_RES)))
+	var out := minf(1.0, least + 0.4) if turn < 0.16 else minf(minf(1.0, 0.4 / sqrt(turn)) ** 1.5, least + 0.4)
+	return out
+
 # у входов в пещеры и домов рельефа нет: там стоят свои стены, и скала должна к ним подходить вплотную
 func _sg_away(p: Vector3) -> float:
 	var out := 1.0
@@ -800,8 +825,25 @@ func _sg_fine_add(sb: RefCounted, vv: PackedVector3Array, nn: PackedVector3Array
 				var y := j + q.y
 				if x >= 0 and y >= 0 and x < n and y < n and fine[y * n + x] == 1:
 					kw[j * w + i] = (1.0 - smoothstep(edge - 0.2, edge + 0.02, nn[j * w + i].y)) * _sg_away(vv[j * w + i])
+					if kw[j * w + i] > 0.0:
+						kw[j * w + i] = minf(kw[j * w + i], _sg_room(gx + i, gz + j))
 					wl[j * w + i] = _sg_wall_n(gx + i, gz + j)
 					break
+	# «юбка» на краю куска едет вместе со скалой и чуть глубже её. Раньше она стояла на месте, и там, где рельеф уходил внутрь,
+	# торчала из стены тонким лезвием
+	for side in 4:
+		for i in n:
+			var p0: int = [i + 1, n * w + i, i * w, (i + 1) * w + n][side]
+			var p1: int = [i, n * w + i + 1, (i + 1) * w, i * w + n][side]
+			var at := w * w + (side * n + i) * 4
+			for e in 4:
+				var q: int = p0 if e == 0 or e == 3 else p1
+				if kw[q] <= 0.0:
+					continue
+				var h := wl[q]
+				vv[at + e] -= Vector3(h.x, sqrt(maxf(1.0 - h.length_squared(), 0.0)), h.y) * 0.3 * kw[q]
+				uv[at + e] = Vector2(kw[q], 1.0)
+				uv2[at + e] = h
 	for j in n:
 		for i in n:
 			if fine[j * n + i] == 0:
@@ -870,7 +912,7 @@ func _sg_push_pic(l: int) -> Image:
 			return null
 		im = im.duplicate() as Image
 		im.convert(Image.FORMAT_L8)
-		var side := clampi(int(_sg_rocks.par[l].x / maxf(sg_def.rock_detail, 0.05) / 1.6), 4, im.get_width())
+		var side := clampi(int(_sg_rocks.par[l].x / maxf(sg_def.rock_detail, 0.05) / SG_SOFT), 4, im.get_width())
 		im.resize(side, side, Image.INTERPOLATE_TRILINEAR)
 		_sg_push_h[l] = im
 	return _sg_push_h[l]
@@ -925,7 +967,7 @@ func _sg_push(p: Vector3) -> float:
 		var w := (gx - float(x0) if q.x == 1 else 1.0 - gx + float(x0)) * (gz - float(z0) if q.y == 1 else 1.0 - gz + float(z0))
 		var i := z * hn + x
 		var ny := Vector3(surf_hm[i - 1] - surf_hm[i + 1], 2.0 * HM_RES, surf_hm[i - hn] - surf_hm[i + hn]).normalized().y
-		k += w * (1.0 - smoothstep(edge - 0.2, edge + 0.02, ny))
+		k += w * minf(1.0 - smoothstep(edge - 0.2, edge + 0.02, ny), _sg_room(x, z))
 		wl += _sg_wall_n(x, z) * w
 	k *= _sg_away(p)
 	if k <= 0.0:

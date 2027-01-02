@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1_1lla7")
 nature = 3
+made = 7
 id = "shroom"
 title = "Гриб-пыхтун"
 hp = 9.0

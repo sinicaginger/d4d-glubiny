@@ -4,7 +4,6 @@
 
 [resource]
 script = ExtResource("1")
-enabled = false
 title = "Замок Забытых Знамён"
 more_titles = Array[String](["Замок Лунной Стражи", "Замок Спящих Колоколов", "Замок Вересковой Зари"])
 plan = 1

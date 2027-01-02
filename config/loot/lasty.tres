@@ -6,6 +6,7 @@
 script = ExtResource("1")
 element = 2
 title = "Ласты"
+made = 1
 description = "По суше лучше не бегать. Но можно."
 icon = "lt_lasty"
 kind = 4

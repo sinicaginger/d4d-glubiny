@@ -599,7 +599,7 @@ func _take_item(pk: Dictionary) -> bool:
 	if String(item.get("slot", "")) == "mat":
 		_quest_hud()
 	_popup((pk["node"] as Node3D).global_position + Vector3(0, 0.9, 0), "+ " + _iname(item), RARITY_COLORS[int(item.get("rarity", 0))])
-	Audio.play("pickup", player.global_position)
+	_pick_sound("pickup", player.global_position)
 	if CFG.log_pickups:
 		_log("Подобрано: " + _iname(item), RARITY_COLORS[int(item.get("rarity", 0))])
 	var n: Node3D = pk["node"]
@@ -613,6 +613,10 @@ func _take_item(pk: Dictionary) -> bool:
 	cur_interact = {}
 	_recalc()
 	return true
+
+# звук подбора: "pickup" или "gold". С нотами — 13g_juicy.gd
+func _pick_sound(id: String, at: Vector3) -> void:
+	Audio.play(id, at)
 
 func _update_pickups(delta: float) -> void:
 	var pp := player.global_position
@@ -629,9 +633,11 @@ func _update_pickups(delta: float) -> void:
 		var kind: String = pk["kind"]
 		pk["t"] = maxf(0.0, float(pk["t"]) - delta)
 		if pk.has("spr"):
+			if not pk.has("sway"):   # у каждой вещи своё качание: по номеру в списке оно прыгало, как только рядом что-то подобрали
+				pk["sway"] = float(i)
 			if kind == "gold" and n.has_meta("spin"):
 				(pk["spr"] as Node3D).rotation.y += delta * 2.6
-			(pk["spr"] as Node3D).position.y = float(pk.get("sy", 0.6 if kind == "relic" else 0.35)) + sin(_ts * 3.0 + float(i)) * 0.06
+			(pk["spr"] as Node3D).position.y = float(pk.get("sy", 0.6 if kind == "relic" else 0.35)) + sin(_ts * 3.0 + float(pk["sway"])) * 0.06
 		var d := pp - n.global_position
 		var vdy := absf(d.y - 0.9)
 		d.y = 0.0
@@ -645,8 +651,8 @@ func _update_pickups(delta: float) -> void:
 					pk["full_warned"] = true
 					_say("Инвентарь полон!", 1.5)
 			continue
-		var mrad := 9.0 if bool(S.get("magnet", false)) or _lt_fx("magnet") > 0.0 else 2.5
-		if kind == "gold" and d.length() < mrad:
+		var mrad := _gold_reach()
+		if kind == "gold" and d.length() < mrad and not _pulls_itself():
 			n.global_position += d.normalized() * minf(d.length(), (14.0 if mrad > 3.0 else 6.0) * delta)
 			n.global_position.y = _fh(_cell_of(n.global_position))
 		if kind == "ammo":
@@ -660,7 +666,7 @@ func _update_pickups(delta: float) -> void:
 				sv["gold"] = int(sv["gold"]) + a
 				run_gold += a
 				gold_flash = 0.4
-				Audio.play("gold", n.global_position)
+				_pick_sound("gold", n.global_position)
 				_popup(n.global_position + Vector3(0, 0.8, 0), "+%d зол." % a, Color(1.0, 0.85, 0.3))
 				if CFG.log_pickups:
 					_log_sum("gold", a, "Золото: +%d", Color(1.0, 0.85, 0.3))
@@ -673,6 +679,13 @@ func _update_pickups(delta: float) -> void:
 				relic_card = {"id": rid, "t": 2.6}
 			n.queue_free()
 			pickups.remove_at(i)
+
+func _gold_reach() -> float:
+	return 9.0 if bool(S.get("magnet", false)) or _lt_fx("magnet") > 0.0 else 2.5
+
+# вещи притягивает полёт сочной добычи (13g_juicy.gd)
+func _pulls_itself() -> bool:
+	return false
 
 func _pick_ammo(pk: Dictionary) -> bool:
 	if _add_to_inv(_make_arrows(int(pk["amount"]))):
@@ -730,6 +743,10 @@ func _near_things() -> void:
 			if d < NEAR_IT:
 				_near_it.append(it)
 
+# вещь сама прилетит (13g_juicy.gd): «[E] Подобрать» ни к чему
+func _comes_itself(_it: Dictionary) -> bool:
+	return false
+
 func _find_interact() -> Dictionary:
 	if driving:
 		return call("_car_prompt")
@@ -751,7 +768,7 @@ func _find_interact() -> Dictionary:
 			continue
 		d.y = 0.0
 		var dist := maxf(0.0, d.length() - (float(call("_car_reach", it)) if big else 0.0))
-		if dist > 2.6:
+		if dist > 2.6 or k == "item" and _comes_itself(it):
 			continue
 		var dt := look.dot(d.normalized()) if dist > 0.01 else 1.0
 		if dt < 0.55 and dist > 1.2 and not big and k != "crystal":   # к машине лицом стоять не нужно, под кристаллом тоже

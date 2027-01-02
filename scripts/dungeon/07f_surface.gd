@@ -965,6 +965,7 @@ func _gen_surface_hm(rock: PackedFloat32Array) -> void:
 	var sandy := PackedByteArray()   # не 255 — клетка среди дюн
 	if not dunes.is_empty():
 		sandy = dunes["own"]
+	_plat_trim()
 	var led_p := wd.peak_ledge
 	var led_c := wd.cliff_height
 	var led_m := wd.mountain_ledge
@@ -1026,6 +1027,7 @@ func _gen_surface_hm(rock: PackedFloat32Array) -> void:
 			var p := Vector2(float(i) * HM_RES, float(j) * HM_RES)
 			var t := clampf((p.distance_to(vc) - vrm * 0.75) / (vrm * 0.25), 0.0, 1.0)
 			surf_hm[j * surf_hn + i] = lerpf(wd.village_height if valley.z <= 0.0 else valley_home, surf_hm[j * surf_hn + i], t)
+	_bsn_round_hm(k)
 	_mount_roads_make(floor_h, rock)   # подъёмы на горы (07h_mountain_roads.gd)
 	_fable_link()   # перешейки между отрезанными кусками суши (07f6_fable.gd)
 	_hill_raise()   # гора под деревней и берег у края карты (world «Деревня на горе»)
@@ -1670,6 +1672,7 @@ func _vox_blob(c: Vector3, r: Vector3, col: Color, rng: RandomNumberGenerator, f
 # Деревья и валуны: на биом по PROP_VARIANTS готовых мешей, ставятся копиями (MultiMesh кусками по 32 м) —
 # так 2000 деревьев собираются за доли секунды; столкновения — коробки в одном теле.
 const PROP_VARIANTS := 6
+const ROCK_PLAIN := "res://config/rocks/08_plain.tres"   # форма простых валунов (boulder_chance)
 const PROP_ROOT := 1.4    # корень простого валуна, м: на склоне нижний край не висит
 const PROP_GROUP := 16   # клеток в куске копий (32 м): невидимые куски отсекаются целиком
 var _prop_meshes := {}   # ключ варианта → [ArrayMesh, размер коробки столкновения, её высота центра]
@@ -1712,6 +1715,15 @@ func _prop_variant(bi: int, k: int, b: SurfaceBiomeDef) -> Array:
 	var rad := Vector3(w, h, w * rng.randf_range(0.8, 1.2))
 	var bm: ArrayMesh
 	var fm: ArrayMesh = null   # для самой дали
+	if _rl_rocks_on() and AnimeRock.on() and ResourceLoader.exists(ROCK_PLAIN):
+		# форма — своим файлом породы: её крутят на странице «★ Камни», как у остальных камней
+		var rd: RockDef = load(ROCK_PLAIN)
+		bm = _rock_mesh(rd, "%s#%s" % [ROCK_PLAIN, key], b)
+		if bm != null:
+			var ab := bm.get_aabb()
+			var made := [bm, Vector3(ab.size.x * 0.8, ab.size.y, ab.size.z * 0.8), ab.get_center().y, null]
+			_prop_meshes[key] = made
+			return made
 	if _rl_rocks_on():
 		bm = _rl_boulder(rad, bc, b.grass_color, PROP_ROOT)
 	else:
@@ -2146,7 +2158,7 @@ func _stars_set(amount: float, milky: float) -> void:
 		_stars_mat.set_shader_parameter("milky_col", dc.milky_color)
 		_stars_mat.set_shader_parameter("milky_width", dc.milky_width)
 		_stars_mat.set_shader_parameter("milky_axis", dc.milky_axis)
-		_stars_mat.set_shader_parameter("meteor_every", dc.meteor_every)
+		_stars_mat.set_shader_parameter("meteor_every", 0.0 if _dread_hush() else dc.meteor_every)
 
 func _stars_follow() -> void:
 	if _stars_mi != null and is_instance_valid(_stars_mi) and _stars_mi.visible and cam != null:
@@ -3642,12 +3654,18 @@ func _hot_look_md5(lp: String) -> String:
 	var out := _hot_mtime(lp)
 	if not _hot_deps.has(out):   # из чего состоит сцена, спрашиваем, только когда она поменялась: для этого её надо читать целиком
 		_hot_deps = {out: ResourceLoader.get_dependencies(lp)}
-	for d: String in _hot_deps[out]:
+	for pth in _hot_look_files(lp):
+		out += _hot_mtime(pth)
+	return out
+
+func _hot_look_files(lp: String) -> Array[String]:
+	var out: Array[String] = []
+	for d: String in _hot_deps.get(_hot_mtime(lp), []):
 		var pth := d.get_slice("::", d.get_slice_count("::") - 1)
 		if pth.begins_with("uid://"):
 			pth = ResourceUID.uid_to_path(pth)
 		if pth.ends_with(".tres") and FileAccess.file_exists(pth):
-			out += _hot_mtime(pth)
+			out.append(pth)
 	return out
 
 func _hot_dir_files() -> Array:
@@ -3706,7 +3724,7 @@ func _hot_dir_mtimes(live := false) -> Dictionary:
 	return out
 
 # файлы, что действуют на ходу целиком: палатка и костёр, погода, ночные чудища, истории, вид воды и костров
-const HOT_LIVE_FILES := ["res://config/ink.tres", "res://config/hero_figures/", "res://config/hero_faces/", "res://config/icons.tres", "res://config/craft.tres", "res://config/recipes/", "res://config/camp.tres", "res://config/story.tres", "res://config/story_dream_fields.tres", "res://config/tower_path.tres", "res://config/night_mobs/", "res://config/weather/", "res://config/water.tres", "res://config/fire.tres", "res://config/strike_fx.tres", "res://config/cliffs/"]
+const HOT_LIVE_FILES := ["res://config/ink.tres", "res://config/hero_figures/", "res://config/hero_faces/", "res://config/icons.tres", "res://config/craft.tres", "res://config/recipes/", "res://config/camp.tres", "res://config/story.tres", "res://config/story_dream_fields.tres", "res://config/tower_path.tres", "res://config/night_mobs/", "res://config/weather/", "res://config/water.tres", "res://config/fire.tres", "res://config/strike_fx.tres", "res://config/juicy.tres", "res://config/damage_numbers.tres", "res://config/cliffs/"]
 var _hot_live_mt := {}
 
 func _hot_live() -> void:
@@ -3822,6 +3840,9 @@ func _surf_hot(delta: float, force := false) -> void:
 	_hot_mt = {"w": mw, "l": ml, "dc": mdc, "zt": mz}
 	if l_changed and lp != "":
 		var ls := ResourceLoader.load(lp, "", ResourceLoader.CACHE_MODE_REPLACE_DEEP) as PackedScene
+		# чего в файле нет (поле вернули к исходному), то Godot при перечитывании не трогает: остаётся старое число
+		for pth in _hot_look_files(lp):
+			Game.reread(pth)
 		if ls != null:
 			wd.look_scene = ls
 		_surf_look_reset()
@@ -6153,6 +6174,12 @@ func _surf_reach_fill() -> void:
 
 func _plat_reach() -> void:
 	pass       # → 07f6c_basins.gd
+
+func _plat_trim() -> void:
+	pass
+
+func _bsn_round_hm(_k: int) -> void:
+	pass
 
 func _plat_lift(_o: PackedFloat32Array, _y0: int, _y1: int, _k: int) -> void:
 	pass

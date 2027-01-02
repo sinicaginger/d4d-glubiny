@@ -204,6 +204,7 @@ joint = Vector3(0.25, 0.62, -0.06)
 [resource]
 script = ExtResource("1")
 nature = 2
+made = 4
 id = "icebell"
 title = "Ледозвон"
 hp = 9.0

@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1_iro5k")
 nature = 3
+made = 3
 id = "golem"
 title = "Каменный голем"
 hp = 90.0

@@ -4,7 +4,6 @@
 
 [resource]
 script = ExtResource("1")
-enabled = false
 title = "Упавшая звезда"
 kind = 4
 count = 1

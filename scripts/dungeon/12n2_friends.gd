@@ -24,7 +24,7 @@ const FR_TRIAL_MAX := 12
 var cr_trial: Variant = null     # null — идут свои (cr_team), иначе список id
 
 func _fr_ids() -> Array:
-	return cr_trial if cr_trial != null else cr_team.slice(0, _crd().team)
+	return cr_trial if cr_trial != null else cr_team.slice(0, _cr_slots())
 
 func _fr_trial(ids: Array) -> void:
 	cr_trial = ids
@@ -41,7 +41,7 @@ func _fr_trial_set(id: String, on: bool) -> bool:
 		ids.append(id)
 	elif not on:
 		ids.erase(id)
-	var own: Array = cr_team.slice(0, _crd().team)
+	var own: Array = cr_team.slice(0, _cr_slots())
 	cr_trial = null if ids.size() == own.size() and own.all(func(x: String) -> bool: return ids.has(x)) else ids
 	return true
 
@@ -771,7 +771,7 @@ func _cr_take(id: String) -> void:
 		cr_team.erase(id)
 	elif _cr_friend(id):
 		cr_team.append(id)
-		while cr_team.size() > _crd().team:
+		while cr_team.size() > _cr_slots():
 			cr_team.pop_front()
 
 func _cr_shiny(id: String, on: bool) -> void:

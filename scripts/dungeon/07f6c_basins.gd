@@ -420,7 +420,76 @@ func _valley_shape(rock: PackedFloat32Array) -> PackedFloat32Array:
 		plat_b.append_array(p[2])
 		_plat_e.append_array(p[3])
 	floor_h = fh
+	_bsn_round(wd.round_tops)
 	return rock
+
+# земля, сглаженная на r метров, по клеткам
+func _bsn_low(src: PackedFloat32Array, r: float) -> PackedFloat32Array:
+	var w := MAP_W / BSN_STEP
+	var h := MAP_H / BSN_STEP
+	var img := Image.create_from_data(MAP_W, MAP_H, false, Image.FORMAT_RF, src.to_byte_array())
+	img.resize(MAP_W / 2, MAP_H / 2, Image.INTERPOLATE_BILINEAR)      # вдвое за раз — это среднее по четырём клеткам
+	img.resize(w, h, Image.INTERPOLATE_BILINEAR)
+	var a := img.get_data().to_float32_array()
+	# каждый проход 1-2-1 добавляет полклетки грубой карты в квадрате
+	var cell := BSN_STEP * CELL
+	for t in maxi(1, int(round(r * r / (cell * cell) * 2.0))):
+		var b := a.duplicate()
+		for i in a.size():
+			var x := i % w
+			b[i] = (a[i - 1 if x > 0 else i] + a[i] * 2.0 + a[i + 1 if x < w - 1 else i]) * 0.25
+		for i in a.size():
+			a[i] = (b[i - w if i >= w else i] + b[i] * 2.0 + b[i + w if i < a.size() - w else i]) * 0.25
+	return _bsn_big(a, w, h)
+
+# Вершины и гребни — купола, а не острые конусы: выше сглаженной земли они торчать почти не могут. Склоны и низины прежние.
+# r — насколько широко сглаживать, м
+func _bsn_round(r: float) -> void:
+	if r <= 0.0:
+		return
+	var low := _bsn_low(floor_h, r)
+	var fh := floor_h
+	floor_h = _join_f(_par(MAP_H, func(y0: int, y1: int) -> PackedFloat32Array:
+		var o := fh.slice(y0 * MAP_W, y1 * MAP_W)
+		for i in o.size():
+			var top := low[y0 * MAP_W + i] + 1.0
+			if o[i] > top:
+				o[i] = top + 1.5 * (1.0 - exp((top - o[i]) / 1.5))
+		return o))
+
+# То же по подробной карте высот: гребень дюны или край уступа, вставший на самый верх холма, снова делает его острым.
+# Дюны и уступы на ровном месте ниже порога и не меняются. Стены плато не трогаем
+func _bsn_round_hm(k: int) -> void:
+	var r := _wdef().round_tops * 0.7
+	if r <= 0.0 or not _bsn_on():
+		return
+	var hm := surf_hm
+	var mid := PackedFloat32Array()
+	mid.resize(MAP_W * MAP_H)
+	for i in mid.size():
+		mid[i] = hm[((i / MAP_W) * k + k / 2) * surf_hn + (i % MAP_W) * k + k / 2]
+	var low := _bsn_low(mid, r)
+	var e := _plat_e
+	surf_hm = _join_f(_par(MAP_H, func(y0: int, y1: int) -> PackedFloat32Array:
+		var o0 := y0 * k * surf_hn
+		var o := hm.slice(o0, y1 * k * surf_hn)
+		for cy in range(y0, y1):
+			for cx in MAP_W:
+				var c := cy * MAP_W + cx
+				if mid[c] < low[c] or not e.is_empty() and absf(e[c]) < PLAT_EDGE + 9.0:
+					continue
+				for jj in k:
+					var row := (cy * k + jj) * surf_hn + cx * k - o0
+					for ii in k:
+						var fx := clampf(cx + (ii + 0.0) / k - 0.5, 0.0, MAP_W - 1.001)
+						var fy := clampf(cy + (jj + 0.0) / k - 0.5, 0.0, MAP_H - 1.001)
+						var q := int(fy) * MAP_W + int(fx)
+						var tx := fx - int(fx)
+						var top := lerpf(lerpf(low[q], low[q + 1], tx), lerpf(low[q + MAP_W], low[q + MAP_W + 1], tx), fy - int(fy)) + 1.2
+						var h := o[row + ii]
+						if h > top:
+							o[row + ii] = top + 1.0 - exp(top - h)
+		return o))
 
 func _bsn_big(a: PackedFloat32Array, w: int, h: int) -> PackedFloat32Array:
 	var img := Image.create_from_data(w, h, false, Image.FORMAT_RF, a.to_byte_array())
@@ -456,18 +525,64 @@ func _plat_at(x: float, z: float) -> Vector4:
 		b = a      # одна скала — один край
 	return Vector4(w, -w * 0.5 - a, w * 0.5 - b, 0.5 + _plat_n[3].get_noise_2d(x, z) * 0.06)
 
+# Тонкие столбы и перья у стены (уже PLAT_THIN клеток) не поднимаются: снизу они смотрелись острыми пиками.
+# По клеткам: выше какой доли высоты плато земля здесь не встаёт. Пусто — как есть
+const PLAT_THIN := 5
+var _plat_cap := PackedFloat32Array()
+
+func _plat_trim() -> void:
+	_plat_cap = PackedFloat32Array()
+	if _plat_e.is_empty() or _wdef().round_tops <= 0.0:
+		return
+	var e := _plat_e
+	var up := _join_f(_par(MAP_H, func(y0: int, y1: int) -> PackedFloat32Array:
+		var o := PackedFloat32Array()
+		o.resize((y1 - y0) * MAP_W)
+		for i in o.size():
+			var c := y0 * MAP_W + i
+			if e[c] > PLAT_EDGE + 1.0:
+				o[i] = 1.0
+			elif e[c] >= -PLAT_EDGE - 1.0:
+				var p := _plat_at((c % MAP_W + 0.5) * CELL, (c / MAP_W + 0.5) * CELL)
+				o[i] = (p.w if e[c] > p.y else 0.0) + (1.0 - p.w if e[c] > p.z else 0.0)
+		return o))
+	var r := PLAT_THIN / 2
+	# сузить и снова расширить: узкое пропадает, широкое остаётся. Расширение на клетку больше: края стены между серединами клеток целы
+	_plat_cap = _plat_spread(_plat_spread(up, r, false), r + 1, true)
+
+# наименьшее или наибольшее вокруг клетки, квадрат ±r. Считается только у стены
+func _plat_spread(a: PackedFloat32Array, r: int, most: bool) -> PackedFloat32Array:
+	var e := _plat_e
+	for st: int in [1, MAP_W]:
+		var src := a
+		a = _join_f(_par(MAP_H, func(y0: int, y1: int) -> PackedFloat32Array:
+			var o := src.slice(y0 * MAP_W, y1 * MAP_W)
+			for i in o.size():
+				var c := y0 * MAP_W + i
+				if absf(e[c]) > PLAT_EDGE + 8.0:
+					continue
+				var v := o[i]
+				for k in range(-r, r + 1):
+					var q := clampi(c + k * st, 0, src.size() - 1)
+					v = maxf(v, src[q]) if most else minf(v, src[q])
+				o[i] = v
+			return o))
+	return a
+
 func _plat_lift(o: PackedFloat32Array, y0: int, y1: int, k: int) -> void:
 	if _plat_e.is_empty():
 		return
 	var ph := _wdef().plateau_height
 	var o0 := y0 * k * surf_hn
 	var e := _plat_e
+	var cap := _plat_cap
 	for cy in range(y0, y1):
 		for cx in MAP_W:
 			var c := cy * MAP_W + cx
 			if e[c] < -PLAT_EDGE - 1.0:
 				continue
 			var top := e[c] > PLAT_EDGE + 1.0
+			var most := cap[c] if not cap.is_empty() else 1.0
 			for jj in k:
 				var row := (cy * k + jj) * surf_hn + cx * k - o0
 				for ii in k:
@@ -481,7 +596,7 @@ func _plat_lift(o: PackedFloat32Array, y0: int, y1: int, k: int) -> void:
 					var tx := fx - int(fx)
 					var v := lerpf(lerpf(e[q], e[q + 1], tx), lerpf(e[q + MAP_W], e[q + MAP_W + 1], tx), fy - int(fy))
 					var p := _plat_at(fx * CELL + CELL * 0.5, fy * CELL + CELL * 0.5)
-					o[row + ii] += ph * (p.w * smoothstep(-0.2, 0.2, v - p.y) + (1.0 - p.w) * smoothstep(-0.2, 0.2, v - p.z))
+					o[row + ii] += ph * minf(most, p.w * smoothstep(-0.2, 0.2, v - p.y) + (1.0 - p.w) * smoothstep(-0.2, 0.2, v - p.z))
 
 # места на площадках — вперемешку с остальными, через одно: так на них достанется около трети
 func _plat_first(spots: Array[Vector2i]) -> Array[Vector2i]:

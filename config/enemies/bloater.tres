@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1_5bwly")
 nature = 3
+made = 7
 id = "bloater"
 title = "Гнилушка"
 hp = 10.0

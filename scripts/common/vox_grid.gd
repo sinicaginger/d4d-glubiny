@@ -13,6 +13,7 @@ var s := 0.25       # размер кубика, м
 var below := 0.0    # сколько метров сетки под землёй
 var root := 0.0     # глубина корня, м (grow_root)
 var lip := 0.2      # край, который висит над землёй не выше, — тоже подошва (foot), м
+var plan := {}      # из чего сложен камень породы (RockGen): по нему AnimeRock лепит гладкий, грань в грань
 var boxy := false   # blob и line рисуют коробки вместо шаров (простые плоские грани)
 
 func setup(half_width: float, height: float, below_m: float, voxel: float, finest := 0.02) -> void:

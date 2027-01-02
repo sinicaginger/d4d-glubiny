@@ -122,9 +122,10 @@ func _pull(r: Resource, path: String) -> bool:
 		return false
 	var any := false
 	for p: Dictionary in r.get_property_list():
-		if not (int(p["usage"]) & PROPERTY_USAGE_STORAGE) or not (int(p["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE):
-			continue
 		var nm := String(p["name"])
+		# у ресурса без скрипта (surface_env.tres — Environment) все поля свои, движка
+		if not (int(p["usage"]) & PROPERTY_USAGE_STORAGE) or not (int(p["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE or r.get_script() == null and nm != "script" and not nm.begins_with("resource_")):
+			continue
 		if _val(r.get(nm), path, 0) != _val(fresh.get(nm), path, 0):
 			r.set(nm, fresh.get(nm))
 			any = true

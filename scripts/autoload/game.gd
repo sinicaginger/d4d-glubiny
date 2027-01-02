@@ -202,8 +202,10 @@ func reread(path: String) -> Resource:
 	if old == null or fresh == null or old.get_script() != fresh.get_script():
 		return fresh if fresh != null else old
 	for p: Dictionary in fresh.get_property_list():
-		if int(p["usage"]) & PROPERTY_USAGE_STORAGE and int(p["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE:
-			old.set(p["name"], fresh.get(p["name"]))
+		var nm := String(p["name"])
+		# у ресурса без скрипта (surface_env.tres — Environment) все поля свои, движка
+		if int(p["usage"]) & PROPERTY_USAGE_STORAGE and (int(p["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE or fresh.get_script() == null and nm != "script" and not nm.begins_with("resource_")):
+			old.set(nm, fresh.get(nm))
 	return old
 
 func biome(id: String) -> Dictionary:
@@ -483,7 +485,7 @@ const LAND := {"fable": true, "glades": 26, "glade_size": 75.0, "peaks": 14, "pe
 	"open_land": 0.45, "cliff_amount": 0.31, "cliff_height": 3.0, "mountain_amount": 0.22, "cliff_free_radius": 44.0, "rock_passes": 5.0,
 	"climate_freq": 0.006}
 # Появились позже: в мирах, где этого не записано, их нет
-const LAND_NEW := {"basins": false, "basin_size": 420.0, "basin_ridge": 42.0, "basin_wide": 95.0, "basin_vary": 0.6, "basin_rocks": 0.4, "basin_levels": 14.0,
+const LAND_NEW := {"basins": false, "basin_size": 420.0, "basin_ridge": 42.0, "basin_wide": 95.0, "basin_vary": 0.6, "basin_rocks": 0.4, "basin_levels": 14.0, "round_tops": 0.0,
 	"basin_biomes": [], "biome_hills": 1.0, "wild_land": false, "glade_soft": 0.28, "hill_soft": 0.0, "peaks_on": true, "big_hills_on": true, "hills_on": true, "biomes_on": [], "road_bank": 0.0, "start_biome": "",
 	"big_lands": false, "land_inner": 0.35, "plateaus": false, "plateau_biomes": [], "plateau_height": 36.0, "plateau_shelf": 0.5}
 # Какие биомы в мире, где это не записано: такие были отмечены до 30 декабря, когда включили пустыню, снега и Сияющее безбрежье

@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 title = "Дверца от буфета"
+made = 4
 description = "Закрыта. Можно постучать."
 icon = "lt_dverca"
 kind = 1

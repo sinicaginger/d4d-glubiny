@@ -29,7 +29,7 @@ const LAB_CAR := "res://config/car_big.tres"
 const INK_LAB := "res://config/ink.tres"   # обводку перекрасит _ink_tick (13b3_ink.gd)
 # эти файлы игра перечитывает сама, вместе с постройкой мира, или берёт только при запуске
 const LAB_LATER := ["res://config/world.tres", "res://config/zones/", "res://config/surface_biomes/", "res://config/roads/", "res://config/finds/", "res://config/shelters/", "res://config/captured/",
-	"res://config/oil_lakes/", "res://config/castles.tres", "res://config/castles/", "res://config/sand_city.tres", "res://config/board.tres", "res://config/snow_crown.tres", "res://config/warm_lantern.tres", "res://config/snow_giant.tres", "res://config/great_tree.tres", "res://config/chapel.tres", "res://config/coal_mine.tres", "res://config/mob_camps.tres", "res://config/high_birds.tres", "res://config/hearts.tres", "res://config/survive.tres", "res://config/dangers/", "res://config/mining.tres", "res://config/veins/", "res://config/wonders.tres", "res://config/wonders/", "res://config/loot.tres", "res://config/loot/", "res://config/villagers/", "res://config/materials/", "res://config/skyway.tres", "res://config/locations/", "res://config/biomes/", "res://config/ground.tres", "res://config/real_look.tres"]
+	"res://config/oil_lakes/", "res://config/castles.tres", "res://config/castles/", "res://config/sand_city.tres", "res://config/board.tres", "res://config/snow_crown.tres", "res://config/warm_lantern.tres", "res://config/snow_giant.tres", "res://config/great_tree.tres", "res://config/chapel.tres", "res://config/cliff.tres", "res://config/coal_mine.tres", "res://config/mob_camps.tres", "res://config/high_birds.tres", "res://config/hearts.tres", "res://config/survive.tres", "res://config/dangers/", "res://config/mining.tres", "res://config/veins/", "res://config/wonders.tres", "res://config/wonders/", "res://config/loot.tres", "res://config/loot/", "res://config/villagers/", "res://config/materials/", "res://config/skyway.tres", "res://config/locations/", "res://config/biomes/", "res://config/ground.tres", "res://config/real_look.tres"]
 
 # картинку поверхности кладут иначе (вкладка «Мир» → «Текстуры»): показать сразу, файл пока прежний
 func _lab_tex(path: String, nm: String, v: Variant) -> void:
@@ -62,6 +62,16 @@ func _lab_sky(path: String, nm: String, v: Variant) -> void:
 	if surface:
 		_sky_now()
 
+# свечение (LabGlow): окружение наверху — копия surface_env.tres, поэтому меняется она
+func _lab_glow(nm: String, v: Variant) -> void:
+	if _surf_env == null:
+		return
+	if nm == "glow_enabled":
+		_surf_env.set_meta("gfx0", v)   # как настроено; сверху — галочка игрока в «Настройках»
+		Gfx.environment(_surf_env, null)
+	else:
+		_surf_env.set(nm, v)
+
 # вода, костры, погода, сутки и облака: ползунок двигают — видно сразу, файл пока прежний
 func _lab_look(path: String, nm: String, v: Variant) -> void:
 	var clouds := path == LAB_WORLD
@@ -82,7 +92,7 @@ func _lab_look(path: String, nm: String, v: Variant) -> void:
 	if path == AnimeBody.CONF:
 		_anime_show(nm)
 		return
-	if not surface or path == INK_LAB or path == "res://config/strike_fx.tres":
+	if not surface or path == INK_LAB or path in ["res://config/strike_fx.tres", "res://config/damage_numbers.tres", "res://config/juicy.tres"]:
 		return
 	if path == LAB_CAR:   # слово на дверях и сзади: печатают — видно
 		call("_veh_each", func() -> void:

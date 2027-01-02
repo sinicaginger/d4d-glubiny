@@ -6,6 +6,8 @@ extends "res://scripts/dungeon/07g_smooth_ground.gd"
 
 const SR_KINDS := 6
 const SR_FLAT := 3          # ещё столько заготовок для пластов: ровное лицо во всю ширину
+const SR_ALL := SR_KINDS + SR_FLAT
+const SR_TALL := [0.45, 1.0, 1.9, 3.2]   # те же заготовки в разных пропорциях: во сколько раз высота больше ширины
 const SR_LAYER := 5.5       # м: через столько по высоте выходит следующий пласт
 const SR_GROUP := 64.0      # м: сколько склона в одной кучке копий
 const SR_S := 4.0           # сторона глыбы-заготовки, м
@@ -255,6 +257,7 @@ func _lab_rock(path: String, nm: String, v: Variant) -> void:
 		load(path).set(nm, v)
 		_sr_stones[path] = true
 		_stones_lay = _stones_lay or nm in STONE_LAY
+		_boulders_lay = _boulders_lay or path == ROCK_PLAIN and nm in STONE_LAY
 		_sr_redo()
 	elif nm.get_file() in ["rocks", "rock_chance", "boulder_chance"]:
 		var r: Resource = load(path)
@@ -369,7 +372,7 @@ func _stone_trial(who: String, bio := -1) -> String:
 	if not surface:
 		return "Камни снаружи, выйди из пещеры."
 	var me := player.global_position
-	var list := _stone_at.filter(func(s: Array) -> bool: return (who == "" or s[0] == who) and (bio < 0 or s[1] == bio))
+	var list := _stone_at.filter(func(s: Array) -> bool: return (who == "" or s[0] == who or who == ROCK_PLAIN and s[0] == "") and (bio < 0 or s[1] == bio))
 	list.sort_custom(func(a: Array, b: Array) -> bool: return (a[2] as Vector3).distance_squared_to(me) < (b[2] as Vector3).distance_squared_to(me))
 	for s: Array in list.slice(0, 60):
 		var at: Vector3 = s[2]
@@ -493,9 +496,12 @@ func _sr_block(p: Vector2, g: Vector2, tan: float, w: float, turn: int, rng: Ran
 	var kind := rng.randi() % SR_KINDS
 	if float(look[bi][2]) > 1.2 or turn == 2 or rng.randf() < 0.35:      # у мелочи угол вперёд торчал бы зубом
 		kind = SR_KINDS + kind % SR_FLAT
+	for i in range(1, SR_TALL.size()):      # заготовка тех же пропорций
+		if tall / w > sqrt(float(SR_TALL[i - 1]) * float(SR_TALL[i])):
+			kind = kind % SR_ALL + i * SR_ALL
 	var s := Vector3(w, tall, deep) / SR_S
 	var lean := rng.randf_range(-0.10, 0.10)
-	var b := (Basis(Vector3.UP, atan2(out.x, out.y) + rng.randf_range(-0.28, 0.28) * (0.4 if kind >= SR_KINDS else 1.0)) * Basis(Vector3.BACK, lean)).scaled_local(s)
+	var b := (Basis(Vector3.UP, atan2(out.x, out.y) + rng.randf_range(-0.28, 0.28) * (0.4 if kind % SR_ALL >= SR_KINDS else 1.0)) * Basis(Vector3.BACK, lean)).scaled_local(s)
 	var mid := front - out * deep * 0.5
 	var xf := Transform3D(b, Vector3(mid.x, top - tall, mid.y))
 	var stone: Color = look[bi][0]
@@ -558,49 +564,68 @@ static func _sr_mesh(kind: int) -> Array:
 		_sr_meshes.append(sr_make(_sr_meshes.size()))
 	return _sr_meshes[kind]
 
-## заготовка глыбы: x — вдоль склона, z — наружу, низ в нуле. Возвращает [сетка, углы]
+## заготовка глыбы: x — вдоль склона, z — наружу, низ в нуле. Возвращает [сетка, углы].
+## Лепится сразу в тех пропорциях, в каких встанет (SR_TALL), и лишь потом сжимается до куба: если тянуть готовый куб вверх,
+## скошенный верх вытягивался бы в острый пик
 static func sr_make(kind: int) -> Array:
+	var tall: float = SR_TALL[kind / SR_ALL]
+	kind %= SR_ALL
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 400 + kind * 31
 	var h := SR_S * 0.5
-	var mid := Vector3(0, h, 0)
+	var up := h * tall
+	var mid := Vector3(0, up, 0)
 	var pl: Array[Plane] = []
-	var face := func(d: Vector3, dist: float) -> void:
+	# что у глыбы всегда цело: широкая макушка и лицо под ней. Грань, которая их срезала бы, отступает наружу
+	var keep: Array[Vector3] = []
+	for x: float in [-0.52, 0.52]:
+		keep.append(Vector3(x * h, up * 2.0 - h * 0.16, -h * 0.6))
+		keep.append(Vector3(x * h, up * 2.0 - h * 0.16, h * 0.30))
+		keep.append(Vector3(x * h * 1.1, up * 2.0 - h * 0.75, h * 0.62))
+	var whole := func(q: Vector3, dist: float) -> Plane:
+		var gap := rng.randf_range(0.02, 0.16)      # не точно по точке: иначе в ней сошлось бы много граней
+		for p in keep:
+			dist = maxf(dist, q.dot(p) + gap)
+		return Plane(q, dist)
+	var face := func(d: Vector3, dist: float, y := up) -> void:
 		var q := d.normalized()
-		pl.append(Plane(q, q.dot(mid) + dist))
+		pl.append(whole.call(q, q.dot(Vector3(0, y, 0)) + dist))
 	# лицо — две большие грани углом, у каждой глыбы ребро на своём месте; кверху чуть завалено назад
 	var flat := kind >= SR_KINDS
 	var bend := rng.randf_range(-0.30, 0.30)
 	var fold := 0.06 if flat else 0.5 if kind % 2 == 0 else 0.16      # у нечётных лицо почти ровное
-	face.call(Vector3(-fold + bend * fold * 2.0, rng.randf_range(0.02, 0.22), 1.0), h * 0.93)
-	face.call(Vector3(fold + bend * fold * 2.0, rng.randf_range(0.02, 0.22), 1.0), h * rng.randf_range(0.82, 0.93))
+	var back := 1.0 / maxf(tall, 1.0)      # высокая с тем же завалом сошлась бы кверху в клин
+	face.call(Vector3(-fold + bend * fold * 2.0, rng.randf_range(0.02, 0.22) * back, 1.0), h * 0.93)
+	face.call(Vector3(fold + bend * fold * 2.0, rng.randf_range(0.02, 0.22) * back, 1.0), h * rng.randf_range(0.82, 0.93))
 	for sd: float in [-1.0, 1.0]:
-		face.call(Vector3(sd, rng.randf_range(0.0, 0.25), rng.randf_range(0.10, 0.45) * (0.3 if flat else 1.0)), h * 0.95)
+		face.call(Vector3(sd, rng.randf_range(0.0, 0.25) * back, rng.randf_range(0.10, 0.45) * (0.3 if flat else 1.0)), h * 0.95)
 	face.call(Vector3(0, 0, -1), h)
 	# верх — почти ровный уступ, край сколот
-	face.call(Vector3(rng.randf_range(-0.22, 0.22), 1.0, rng.randf_range(0.05, 0.25)), h * 0.97)
-	face.call(Vector3(rng.randf_range(-0.5, 0.5), 1.0, rng.randf_range(0.9, 1.5)), h * rng.randf_range(0.98, 1.12))
+	var low := minf(tall, 1.0)      # у пласта наклон верха меньше: иначе угол задирался бы зубом
+	face.call(Vector3(rng.randf_range(-0.22, 0.22) * low, 1.0, rng.randf_range(0.05, 0.25) * low), h * 0.97, up * 2.0 - h)
+	face.call(Vector3(rng.randf_range(-0.5, 0.5), 1.0, rng.randf_range(0.9, 1.5)), h * rng.randf_range(0.98, 1.12), up * 2.0 - h)
 	for j in 3 if flat else 7:      # сколы
 		var sd := -1.0 if j % 2 == 0 else 1.0
 		var d := Vector3(sd * rng.randf_range(0.3, 1.2), rng.randf_range(-0.35, 0.75), 1.0).normalized()
-		var at := Vector3(sd * h * rng.randf_range(0.35, 0.85), h + h * rng.randf_range(-0.55, 0.75), h * rng.randf_range(0.42, 0.80))
+		var at := Vector3(sd * h * rng.randf_range(0.35, 0.85), up + up * rng.randf_range(-0.55, 0.75), h * rng.randf_range(0.42, 0.80))
 		if flat:
-			at = Vector3(sd * h * 0.8, h * 1.5, h * rng.randf_range(0.75, 0.88))
-		pl.append(Plane(d, d.dot(at)))
+			at = Vector3(sd * h * 0.8, up * 1.5, h * rng.randf_range(0.75, 0.88))
+		pl.append(whole.call(d, d.dot(at)))
 	pl.append(Plane(Vector3.DOWN, 0.0))
 	var faces := AnimeRock._faces(pl)
-	var near := _sr_skin(pl, faces, rng, 0.13)
+	var near := _sr_skin(pl, faces, rng, 0.13 * minf(tall * 1.4, 1.0), tall)
 	# вдали — те же большие грани, без сколов и скошенных рёбер
 	var plain: Array[Plane] = pl.slice(0, 7)
 	plain.append(pl[-1])
-	var far := _sr_skin(plain, AnimeRock._faces(plain), rng, 0.0)
+	var far := _sr_skin(plain, AnimeRock._faces(plain), rng, 0.0, tall)
 	var pts := {}
 	for i: int in faces:
 		for e: Array in faces[i]:
-			pts[(e[0] as Vector3).snapped(Vector3.ONE * 0.01)] = true
+			var p: Vector3 = e[0]
+			pts[Vector3(p.x, p.y / tall, p.z).snapped(Vector3.ONE * 0.01)] = true
 	return [near, PackedVector3Array(pts.keys()), far]
 
-static func _sr_skin(pl: Array[Plane], faces: Dictionary, rng: RandomNumberGenerator, bevel: float) -> ArrayMesh:
+static func _sr_skin(pl: Array[Plane], faces: Dictionary, rng: RandomNumberGenerator, bevel: float, tall := 1.0) -> ArrayMesh:
 	var o := {"v": PackedVector3Array(), "n": PackedVector3Array(), "c": PackedColorArray(), "e": PackedVector2Array()}
 	if bevel > 0.0:
 		AnimeRock._bevel(o, pl, faces, bevel, rng, Color(1, 1, 1), 1.0)
@@ -621,8 +646,13 @@ static func _sr_skin(pl: Array[Plane], faces: Dictionary, rng: RandomNumberGener
 		u2[i] = Vector2(0.0, u2[i].x)
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = o["v"]
-	arr[Mesh.ARRAY_NORMAL] = o["n"]
+	var vv: PackedVector3Array = o["v"]
+	var nn2: PackedVector3Array = o["n"]
+	for i in vv.size():
+		vv[i].y /= tall
+		nn2[i] = Vector3(nn2[i].x, nn2[i].y * tall, nn2[i].z).normalized()
+	arr[Mesh.ARRAY_VERTEX] = vv
+	arr[Mesh.ARRAY_NORMAL] = nn2
 	arr[Mesh.ARRAY_COLOR] = cs
 	arr[Mesh.ARRAY_TEX_UV2] = u2
 	var st := SurfaceTool.new()

@@ -80,6 +80,7 @@ color = 2
 [resource]
 script = ExtResource("2")
 nature = 4
+made = 2
 id = "iron_dog"
 title = "Железный пёс"
 hp = 20.0

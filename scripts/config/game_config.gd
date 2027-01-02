@@ -531,7 +531,6 @@ extends Resource
 @export_group("Интерфейс")
 @export var auto_pickup := true                   ## подбирать вещи, просто наступив на них; выкл — только по E (золото, стрелы и реликвии подбираются всегда)
 @export var text_popups := false                  ## всплывающие надписи («+золото», «блок», «пусто»…)
-@export var damage_numbers := false               ## цифры урона над врагами
 @export var world_labels := false                 ## надписи над предметами, люком, торговцем
 @export var key_hide_ui := "F1"                    ## спрятать весь интерфейс для скриншота, ещё раз — вернуть. На Mac — вместе с Fn; можно любую букву или знак, например "-"
 @export var hide_ui_marks := true                 ## вместе с интерфейсом прятать имена и полоски врагов, надписи, стрелку захвата цели
@@ -661,7 +660,7 @@ extends Resource
 ## захваченное место (captured), заправка (fuel), поляна топотунов (birds), озеро (oil), святилище (shrine), руины (ruin), сарай с мотоциклом (moto_shed),
 ## замок (castle), одинокая башня (keep).
 ## Свой транспорт, палатка, груз и цель видны всегда
-@export var map_main: Array[String] = ["village", "shelter", "wtower", "boss", "cave", "captured", "castle", "keep", "great_tree", "chapel", "lair", "coal_mine", "night_root", "dead_tower", "bloom_land"]
+@export var map_main: Array[String] = ["village", "shelter", "wtower", "boss", "cave", "captured", "castle", "keep", "great_tree", "chapel", "cliff", "lair", "coal_mine", "night_root", "dead_tower", "bloom_land"]
 @export var map_hide_hud := true                          ## пока открыта большая карта — полоски, задания, лог и пояс спрятаны
 @export_range(0.0, 1.0, 0.05) var map_dim := 0.55         ## затемнение игры под большой картой (0 — нет)
 ## Пока карта открыта, а ты стоишь, мир за ней замирает на последнем кадре — карта не тормозит. Сама игра идёт.
