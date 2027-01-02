@@ -82,7 +82,7 @@ func _spark_fire(at: Vector3, size: float, time: float, who: Dictionary) -> void
 		var h := float(e["h"])
 		var w := maxf(0.3, float(e.get("rad", 0.4)))
 		if _flame_alive():
-			root.add_child(FlameBed.body(w, h, clampf(h * 0.55, 0.35, 1.1)))
+			root.add_child(FlameBed.body(w, h, clampf(h * 0.8, 0.5, 1.5)))
 		else:
 			_spark_old(root, h, w, size)
 	elif _flame_alive():
