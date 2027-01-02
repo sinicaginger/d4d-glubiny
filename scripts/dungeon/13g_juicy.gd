@@ -214,6 +214,10 @@ func _jc_move(delta: float) -> void:
 		nd.global_position = from.lerp(to, e) + (side + Vector3(0, 0.55, 0)) * sin(q * PI)
 		nd.scale = Vector3.ONE * lerpf(float(f["size"]), minf(1.0, float(f["size"])), e)
 
+func _comes_itself(it: Dictionary) -> bool:
+	var pk: Dictionary = it.get("pickup", {})
+	return _jcd().enabled and _jcd().magnet and CFG.auto_pickup and pk.has("hop") and not pk.has("full_warned") and not bool(pk.get("thrown", false)) and _add_to_inv_check(pk["item"])
+
 # ───── ЗВУК ─────
 
 func _pick_sound(id: String, at: Vector3) -> void:

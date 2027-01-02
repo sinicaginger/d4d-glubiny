@@ -734,6 +734,10 @@ func _near_things() -> void:
 			if d < NEAR_IT:
 				_near_it.append(it)
 
+# вещь сама прилетит (13g_juicy.gd): «[E] Подобрать» ни к чему
+func _comes_itself(_it: Dictionary) -> bool:
+	return false
+
 func _find_interact() -> Dictionary:
 	if driving:
 		return call("_car_prompt")
@@ -755,7 +759,7 @@ func _find_interact() -> Dictionary:
 			continue
 		d.y = 0.0
 		var dist := maxf(0.0, d.length() - (float(call("_car_reach", it)) if big else 0.0))
-		if dist > 2.6:
+		if dist > 2.6 or k == "item" and _comes_itself(it):
 			continue
 		var dt := look.dot(d.normalized()) if dist > 0.01 else 1.0
 		if dt < 0.55 and dist > 1.2 and not big and k != "crystal":   # к машине лицом стоять не нужно, под кристаллом тоже
