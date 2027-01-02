@@ -605,12 +605,12 @@ func _fx_list() -> Array:
 	for alpha: bool in [false, true]:
 		for lit: bool in [true, false]:
 			out.append([_mob_mat(lit, alpha), null])
-	for f: String in ["flame_friend", "castle", "castle_glass", "castle_cloth", "great_tree", "chapel_stone", "chapel_window", "chapel_beam", "watch_cone", "chain_link", "ice", "ice_block", "rope", "oil_life", "dread_stalk", "night_beast", "tear_eye", "vein_crack", "old_yard", "anime_toon", "anime_line", "anime_mob", "anime_mob_fade"]:
+	for f: String in ["cave_rock", "cave_liquid", "flame_friend", "castle", "castle_glass", "castle_cloth", "great_tree", "chapel_stone", "chapel_window", "chapel_beam", "watch_cone", "chain_link", "ice", "ice_block", "rope", "oil_life", "dread_stalk", "night_beast", "tear_eye", "vein_crack", "old_yard", "anime_toon", "anime_line", "anime_mob", "anime_mob_fade"]:
 		out.append(["res://shaders/%s.gdshader" % f, null])
 	if AnimeBody.conf().mobs or AnimeBody.conf().friends:
 		for f: String in ["beast", "beast_fade"]:
 			out.append(["res://shaders/%s.gdshader" % f, quad])
-	for f: String in ["campfire", "campfire_smoke", "oil_fire", "oil_lake", "aurora", "keep_beam", "night_root", "keep_spark", "mirage", "smog", "rainbow", "sun_beams", "angel", "rye", "dread_ash", "dread_storm", "ground_mark", "water_shell", "storm_shell", "rain_drop", "cliff_glint", "cliff_grass"]:
+	for f: String in ["campfire", "campfire_smoke", "oil_fire", "oil_lake", "aurora", "keep_beam", "night_root", "keep_spark", "mirage", "smog", "rainbow", "sun_beams", "angel", "rye", "dread_ash", "dread_storm", "ground_mark", "water_shell", "storm_shell", "rain_drop", "cliff_glint", "cliff_grass", "find_glint"]:
 		out.append(["res://shaders/%s.gdshader" % f, quad])
 	if Vanish.on():      # пыль и то, что тает: чурбаки, обломки, срубленные деревья
 		out.append([_dust_mat(), quad])

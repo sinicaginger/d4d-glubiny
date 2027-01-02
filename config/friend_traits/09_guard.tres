@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="FriendTraitDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/friend_trait_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "guard"
+title = "заступается"
+text = "Кого он задел, тот бежит за ним, а не за тобой, и бьёт его вдвое слабее"
+often = 3.0
+does = 8
+power = 2.0
+fighters = true

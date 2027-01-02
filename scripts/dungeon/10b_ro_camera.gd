@@ -335,7 +335,7 @@ func _ro_materials() -> void:
 	if _lk_mat == null or (not _ro_on() and _ro_holed.is_empty()):
 		return
 	_ro_roof_update()
-	var ms: Array = [_lk_mat, _lk_mat_own, _lk_mat_tree]
+	var ms: Array = [_lk_mat, _lk_mat_own, _lk_mat_tree, _cv_mat]
 	if rl_kit != null:
 		for a: Array in rl_kit._mats.values():
 			ms.append(a[0])
