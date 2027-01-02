@@ -1,6 +1,10 @@
 [gd_resource type="Resource" script_class="CaveLookDef" format=3]
 
 [ext_resource type="Script" path="res://scripts/config/cave_look_def.gd" id="1"]
+[ext_resource type="Resource" path="res://config/cliffs/10_paint_facets.tres" id="2"]
+[ext_resource type="Resource" path="res://config/cliffs/15_paint_rounds.tres" id="3"]
 
 [resource]
 script = ExtResource("1")
+wall = ExtResource("2")
+ground = ExtResource("3")
