@@ -1,6 +1,6 @@
-extends "res://scripts/dungeon/13h_tracks.gd"
+extends "res://scripts/dungeon/13i_traits.gd"
 # ГЛУБИНЫ · подземелье · главный скрипт сцены: ввод и игровой цикл
-# Цепочка файлов: 01_data → 02_api → … → 13_hud → 13b_voxel_sprites → 13b2_news → 13c_menu → 13d_wheel → 13e_guide → 13f_strike_fx → 13g_damage_numbers → 13g_juicy → 13h_tracks → dungeon.gd (каждый расширяет предыдущий).
+# Цепочка файлов: 01_data → 02_api → … → 13_hud → 13b_voxel_sprites → 13b2_news → 13c_menu → 13d_wheel → 13e_guide → 13f_strike_fx → 13g_damage_numbers → 13g_juicy → 13h_tracks → 13i_traits → dungeon.gd (каждый расширяет предыдущий).
 
 # ───────────────────────── ЭКРАНЫ И МЕНЮ ─────────────────────────
 
