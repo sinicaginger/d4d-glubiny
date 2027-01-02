@@ -280,14 +280,15 @@ func _trk_step(m: float) -> bool:
 		trk["in"] = float(trk["in"]) - v.length()
 		trk["i"] = int(trk["i"]) + 1
 	var size := _trk_size()
+	var big := size * _trkd().print_size
 	trk["mark"] = float(trk["mark"]) - m
 	if float(trk["mark"]) <= 0.0:
-		trk["mark"] = 0.52 * size
+		trk["mark"] = 0.42 * big
 		trk["foot"] = -float(trk.get("foot", 1.0))
 		var shape: int = TRK_SHAPES.get((trk["def"] as CreatureDef).form, 0)
 		var one := shape in [4, 5]     # прыгает на одном месте: след в одну линию
-		var side := Vector3(cos(float(trk["yaw"])), 0, -sin(float(trk["yaw"]))) * float(trk["foot"]) * (0.05 if one else 0.17) * size
-		_trk_add((trk["at"] as Vector3) + side, float(trk["yaw"]) + randf_range(-0.15, 0.15), shape, (0.36 if one else 0.3) * size * randf_range(0.92, 1.08))
+		var side := Vector3(cos(float(trk["yaw"])), 0, -sin(float(trk["yaw"]))) * float(trk["foot"]) * (0.05 if one else 0.15) * big
+		_trk_add((trk["at"] as Vector3) + side, float(trk["yaw"]) + randf_range(-0.15, 0.15), shape, (0.36 if one else 0.3) * big * randf_range(0.92, 1.08))
 	if int(trk["i"]) >= way.size() - 1:
 		trk["s"] = trk["long"]
 		trk["at"] = way[-1]
@@ -295,7 +296,7 @@ func _trk_step(m: float) -> bool:
 	return false
 
 func _trk_size() -> float:
-	return sqrt(maxf(0.3, (trk["def"] as CreatureDef).size)) * _trkd().print_size * sqrt(maxf(0.5, _crd().big) / 1.6)
+	return sqrt(maxf(0.3, (trk["def"] as CreatureDef).size)) * sqrt(maxf(0.5, _crd().big) / 1.6)
 
 # ───── ЗВЕРЬ ─────
 
@@ -348,7 +349,13 @@ func _cr_live(c: Dictionary, pp: Vector3, speed: float, delta: float) -> void:
 					_mx_news["trail_beast"] = _t
 				trk["watch"] = float(trk["watch"]) + delta
 				if float(trk["watch"]) > d.watch and not _trk_lead(c):
-					trk["watch"] = -20.0    # отсюда не пройти: попасётся и попробует ещё
+					trk["watch"] = d.watch - 4.0    # отсюда не пройти: попасётся и попробует ещё
+					trk["stuck"] = int(trk.get("stuck", 0)) + 1
+					if int(trk["stuck"]) > 2:       # никак: тайник прямо здесь
+						trk["at"] = lk.position
+						trk["mood"] = "dig"
+						trk["dig"] = 0.0
+						c["do"] = 3
 		"lead":
 			_trk_leading(c, to, dist, speed, delta)
 		"bolt":
@@ -633,12 +640,15 @@ func _trk_put(i: int) -> void:
 	var fwd := Vector3(-sin(float(t[1])), 0, -cos(float(t[1])))
 	fwd = (fwd - up * fwd.dot(up)).normalized()
 	var size := float(t[4])
-	mm.set_instance_transform(i, Transform3D(Basis(fwd.cross(up), up, -fwd) * Basis.from_scale(Vector3(size, 1.0, size)), p + up * 0.03))
-	var col := Color(0.34, 0.27, 0.2)          # влажная земля
-	if int(t[2]) == 5:
-		col = Color(0.16, 0.13, 0.12)          # подпалина
-	elif (trk["def"] as CreatureDef).element == 2 and int(t[2]) != 6:
-		col = Color(0.34, 0.42, 0.45)          # мокро
+	mm.set_instance_transform(i, Transform3D(Basis(fwd.cross(up), up, -fwd) * Basis.from_scale(Vector3(size, 1.0, size) * 1.45), p + up * 0.03))
+	var air := _surf_biome_at(_cell_of(p)).climate
+	var col := Color(0.46, 0.27, 0.13)          # земля под травой
+	if air < 0.0:
+		col = Color(0.74, 0.8, 0.9)            # снег
+	elif air > 0.0:
+		col = Color(0.78, 0.6, 0.4)            # песок
+	elif int(t[2]) == 5:
+		col = Color(0.33, 0.26, 0.22)          # подпалина
 	mm.set_instance_color(i, col)
 	mm.set_instance_custom_data(i, Color(float(t[2]), float(t[3]), 1.0))
 	mm.visible_instance_count = _trk_list.size()
@@ -666,6 +676,7 @@ func _trk_look() -> void:
 	if _trk_dirty:
 		_trk_dirty = false
 		_trk_tex.update(_trk_img)
+	_sg_blade_mat.set_shader_parameter("trail_light", d.press_light * _trk_fade)
 	_sg_blade_mat.set_shader_parameter("trail_t", _trk_tex)
 	_sg_blade_mat.set_shader_parameter("trail_at", Vector4(_trk_o.x, _trk_o.y, TRK_SIDE, d.press * _trk_fade))
 
@@ -675,7 +686,7 @@ func _trk_press(t: Array) -> void:
 	var r := maxf(_trkd().press_wide, float(t[4]) * 0.6) * k
 	for y in range(maxi(0, int(p.y - r)), mini(TRK_PX, int(p.y + r) + 2)):
 		for x in range(maxi(0, int(p.x - r)), mini(TRK_PX, int(p.x + r) + 2)):
-			var v := 1.0 - smoothstep(0.45, 1.0, Vector2(x, y).distance_to(p) / r)
+			var v := 1.0 - Vector2(x, y).distance_to(p) / r
 			if v > _trk_img.get_pixel(x, y).r:
 				_trk_img.set_pixel(x, y, Color(v, 0, 0))
 	_trk_dirty = true

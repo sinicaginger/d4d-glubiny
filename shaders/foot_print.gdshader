@@ -1,7 +1,7 @@
 shader_type spatial;
-// ОТПЕЧАТОК на земле (13h_tracks.gd): только затемняет то, что под ним, поэтому годится для травы, песка и снега.
+// ОТПЕЧАТОК на земле (13h_tracks.gd): темнее земли вокруг, с тенью у дальнего края, будто вдавлен, по краям земля взрыхлена.
 // INSTANCE_CUSTOM: x — какой отпечаток, y — случайное число, z — насколько виден. COLOR — во что красит.
-render_mode blend_mul, unshaded, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
+render_mode blend_mix, cull_disabled, depth_draw_never, specular_disabled;
 uniform float dark = 0.75;
 uniform float fade = 1.0;
 varying flat vec3 info;
@@ -30,7 +30,7 @@ float oval(vec2 p, vec2 c, vec2 r) {
 	return (length((p - c) / r) - 1.0) * min(r.x, r.y);
 }
 void fragment() {
-	vec2 p = UV * 2.0 - 1.0;   // −y — вперёд
+	vec2 p = (UV * 2.0 - 1.0) * 1.45;   // −y — вперёд
 	float n = n2(p * 5.0 + info.y * 40.0);
 	int kind = int(info.x + 0.5);
 	float d = 1.0;
@@ -61,6 +61,10 @@ void fragment() {
 		soft = 0.12;
 	}
 	float in_k = 1.0 - smoothstep(-soft, soft, d);
-	in_k *= 0.82 + 0.18 * n;
-	ALBEDO = mix(vec3(1.0), tint, in_k * dark * fade * info.z * far_k);
+	float rim = in_k * smoothstep(-0.16, 0.0, d + p.y * 0.08);      // дальний край вдавленного в тени
+	// вокруг отпечатка земля чуть взрыхлена: на тёмной траве без этого следов не видно
+	float bare = (1.0 - smoothstep(0.05, 0.5, max(d, 0.0) + 0.25 * (n - 0.5))) * (1.0 - smoothstep(0.95, 1.4, length(p)));
+	ALBEDO = tint * mix(0.85 + 0.5 * n, 0.3 - 0.15 * rim, in_k);
+	ROUGHNESS = 1.0;
+	ALPHA = clamp(mix(bare * 0.6, dark * (1.0 + 0.3 * rim), in_k), 0.0, 1.0) * fade * info.z * far_k;
 }
