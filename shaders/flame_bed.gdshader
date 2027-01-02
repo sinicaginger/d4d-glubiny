@@ -39,15 +39,15 @@ void vertex() {
 	info = vec3(r.x, 0.0, 0.0);
 	vec3 p = at;
 	// по пожару ходит общее дыхание: где-то огонь припал, где-то взметнулся
-	float gust = 0.72 + 0.28 * sin(TIME * 1.9 + at.x * 1.1 + sin(TIME * 0.7 + at.z * 0.9) * 2.0);
+	float gust = 0.78 + 0.28 * sin(TIME * 1.9 + at.x * 1.1 + sin(TIME * 0.7 + at.z * 0.9) * 2.0);
 	if (r.x < 0.5) {
 		float t = TIME * speed * mix(0.5, 1.15, r.z) + own;
 		float age = fract(t);
 		float n = floor(mod(t, 512.0)) + own * 3.0;
 		float a = rnd(n), b = rnd(n + 1.7), c = rnd(n + 3.1), d = rnd(n + 4.9);
 		float env = smoothstep(0.0, 0.22, age) * (1.0 - smoothstep(0.62, 1.0, age));
-		float h = big * mix(0.35, 1.3, a * a * r.w + 0.12 * b) * mix(0.55, 1.0, smoothstep(0.0, 0.45, age)) * gust * (0.3 + 0.7 * life);
-		float w = big * mix(0.34, 0.7, b) * mix(0.8, 1.2, c);
+		float h = big * mix(0.45, 1.75, a * a * r.w + 0.15 * b) * mix(0.55, 1.0, smoothstep(0.0, 0.45, age)) * gust * (0.3 + 0.7 * life);
+		float w = big * mix(0.5, 1.0, b) * mix(0.8, 1.2, c);
 		p.xz += (vec2(c, d) - 0.5) * 0.34 * big;
 		p.y -= 0.05 * big;
 		p.y += big * 0.22 * smoothstep(0.6, 1.0, age);      // напоследок отрывается
@@ -121,7 +121,7 @@ void fragment() {
 		l *= smoothstep(cut, cut + 0.4, l + 0.1);
 		// у самой земли огонь рыхлый и прячется в траве, ровного среза нет
 		l *= smoothstep(0.0, 0.2, q.y + n1 * 0.22) * smoothstep(0.0, 0.16, q.x) * smoothstep(0.0, 0.16, 1.0 - q.x) * smoothstep(1.0, 0.8, q.y);
-		l *= info.y * smoothstep(0.0, 0.25, life);
+		l *= info.y * smoothstep(0.0, 0.25, life) * 1.25;
 		float h = v.y * (0.5 + 0.6 * v.x) * mix(1.1, 0.6, q.y) * (0.5 + 0.5 * life);
 		c = mix(tip_color, flame_color, smoothstep(0.05, 0.38, h));
 		c = mix(c, core_color, smoothstep(0.42, 0.95, h));
@@ -129,7 +129,7 @@ void fragment() {
 		a = l * solid * 0.8;
 	} else if (info.x < 1.5) {
 		float k = max(0.0, 1.0 - length(q - 0.5) * 2.0);
-		c = flame_color * k * k * 0.24 * info.y * life;
+		c = flame_color * k * k * 0.42 * info.y * life;
 	} else if (info.x < 2.5) {
 		float k = 1.0 - smoothstep(0.3, 1.0, length(q - 0.5) * 2.0);
 		c = mix(flame_color, core_color, 0.5) * k * info.y * bright * 1.3;
