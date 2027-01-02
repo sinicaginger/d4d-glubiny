@@ -1,6 +1,6 @@
-extends "res://scripts/dungeon/13f_strike_fx.gd"
+extends "res://scripts/dungeon/13g_damage_numbers.gd"
 # ГЛУБИНЫ · подземелье · СОЧНАЯ ДОБЫЧА (config/juicy.tres, JuicyDef): выскочила, полетела к герою, прозвенела.
-# Цепочка файлов: 01_data → … → 13e4_night_goal → 13f_strike_fx → 13g_juicy → dungeon.gd (каждый расширяет предыдущий).
+# Цепочка файлов: 01_data → … → 13e4_night_goal → 13f_strike_fx → 13g_damage_numbers → 13g_juicy → dungeon.gd (каждый расширяет предыдущий).
 #
 # Сколько чего выпало, решают другие файлы. Здесь — только как оно вылетает и как попадает к герою.
 # Новое место с добычей: var n := pickups.size(), потом _drop_item/_drop_gold как обычно, потом _jc_pop(n, откуда, куда).

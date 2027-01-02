@@ -92,7 +92,7 @@ func _lab_look(path: String, nm: String, v: Variant) -> void:
 	if path == AnimeBody.CONF:
 		_anime_show(nm)
 		return
-	if not surface or path == INK_LAB or path == "res://config/strike_fx.tres" or path == "res://config/juicy.tres":
+	if not surface or path == INK_LAB or path in ["res://config/strike_fx.tres", "res://config/damage_numbers.tres", "res://config/juicy.tres"]:
 		return
 	if path == LAB_CAR:   # слово на дверях и сзади: печатают — видно
 		call("_veh_each", func() -> void:

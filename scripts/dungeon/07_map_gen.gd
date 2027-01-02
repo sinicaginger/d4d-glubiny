@@ -1599,10 +1599,6 @@ func _inst(path: String) -> Node3D:
 		return null
 	return ps.instantiate() as Node3D
 
-func _dmg_popup(pos: Vector3, text: String, col: Color) -> void:
-	if CFG.damage_numbers:
-		_popup_raw(pos, text, col)
-
 func _popup(pos: Vector3, text: String, col: Color) -> void:
 	# всплывающие надписи выключены по умолчанию (game_config → Интерфейс → text_popups)
 	if CFG.text_popups:
