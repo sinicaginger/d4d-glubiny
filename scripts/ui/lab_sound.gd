@@ -8,7 +8,7 @@ const FILE := "res://config/audio.tres"
 const NAMES := {
 	"step_grass": "Шаг: трава", "step_dirt": "Шаг: просёлок и тропа", "step_sand": "Шаг: песок", "step_snow": "Шаг: снег", "step_stone": "Шаг: камень и шоссе", "step_wastes": "Шаг: щебень в пустошах",
 	"step_mire": "Шаг: топь", "step_wood": "Шаг: доски", "step_water": "Шаг: по воде", "step_gear": "Ремни и одежда на бегу",
-	"shield_surf": "Катание на щите", "tent": "Палатка", "night_tall": "Ночью: Долговязый", "night_listener": "Ночью: Слухач", "night_burrower": "Ночью: Подпесочник",
+	"loot_note": "Нота при подборе (выше с каждой вещью)", "loot_rare": "Выпала редкая вещь", "shield_surf": "Катание на щите", "tent": "Палатка", "night_tall": "Ночью: Долговязый", "night_listener": "Ночью: Слухач", "night_burrower": "Ночью: Подпесочник",
 	"night_frostbride": "Ночью: Стужа", "enemy_alert_rat": "Заметила крыса", "enemy_alert_slime": "Заметил слизень", "enemy_alert_skeleton": "Заметил скелет", "enemy_alert_ghost": "Заметил призрак",
 	"enemy_alert_wraith": "Заметил дух", "enemy_alert_necro": "Заметил усыпитель", "enemy_alert_watcher": "Заметил наблюдатель", "enemy_alert_guard": "Заметил охранник", "enemy_alert_iron_dog": "Заметил железный пёс",
 	"cr_friend": "Существо подружилось", "cr_puhl": "Голос: Пухль", "cr_listouh": "Голос: Листоух", "cr_kaplyush": "Голос: Каплюш", "cr_kamnelob": "Голос: Камнелоб",

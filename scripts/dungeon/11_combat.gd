@@ -599,7 +599,7 @@ func _take_item(pk: Dictionary) -> bool:
 	if String(item.get("slot", "")) == "mat":
 		_quest_hud()
 	_popup((pk["node"] as Node3D).global_position + Vector3(0, 0.9, 0), "+ " + _iname(item), RARITY_COLORS[int(item.get("rarity", 0))])
-	Audio.play("pickup", player.global_position)
+	_pick_sound("pickup", player.global_position)
 	if CFG.log_pickups:
 		_log("Подобрано: " + _iname(item), RARITY_COLORS[int(item.get("rarity", 0))])
 	var n: Node3D = pk["node"]
@@ -613,6 +613,10 @@ func _take_item(pk: Dictionary) -> bool:
 	cur_interact = {}
 	_recalc()
 	return true
+
+# звук подбора: "pickup" или "gold". С нотами — 13g_juicy.gd
+func _pick_sound(id: String, at: Vector3) -> void:
+	Audio.play(id, at)
 
 func _update_pickups(delta: float) -> void:
 	var pp := player.global_position
@@ -660,7 +664,7 @@ func _update_pickups(delta: float) -> void:
 				sv["gold"] = int(sv["gold"]) + a
 				run_gold += a
 				gold_flash = 0.4
-				Audio.play("gold", n.global_position)
+				_pick_sound("gold", n.global_position)
 				_popup(n.global_position + Vector3(0, 0.8, 0), "+%d зол." % a, Color(1.0, 0.85, 0.3))
 				if CFG.log_pickups:
 					_log_sum("gold", a, "Золото: +%d", Color(1.0, 0.85, 0.3))

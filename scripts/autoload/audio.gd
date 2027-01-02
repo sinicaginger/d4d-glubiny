@@ -263,7 +263,7 @@ func play(id: String, pos: Variant = null, vol := 0.0, pitch := 1.0, folder := "
 			print("[звук] нет звука для события «%s» (sounds/sfx/%s.ogg или поле %s в config/audio.tres)" % [id, id, id])
 		return
 	var st := _any(arr)
-	var prn := def.pitch_random if def != null and not id.begins_with("step_") else 0.0   # у шагов свой разброс — step_vary
+	var prn := def.pitch_random if def != null and not id.begins_with("step_") and not id.begins_with("loot_") else 0.0   # у шагов свой разброс — step_vary, ноты добычи должны быть чистыми
 	var pr := maxf(0.05, pitch * (1.0 + randf_range(-prn, prn)))
 	var db := vol + linear_to_db(maxf(0.0001, _vol(id)))
 	if pos is Vector3:
