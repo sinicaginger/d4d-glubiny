@@ -57,6 +57,10 @@ func _dread_on() -> bool:
 func _dread_tonight() -> bool:
 	return _dread_on() and (_dreadd().every <= 1 or _dread_left <= 0)
 
+# идёт страшная ночь, и добрых чудес в ней нет: упавшей звезды (12e_finds.gd), росчерков в небе (07f_surface.gd), встреч в дороге (12o_way_events.gd)
+func _dread_hush() -> bool:
+	return _dreadd().no_wonders and _dread_tonight() and _is_night()
+
 # ночь прошла
 func _dread_passed() -> void:
 	var n := _dreadd().every

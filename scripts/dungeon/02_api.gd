@@ -645,6 +645,9 @@ func _dread_line() -> String:
 func _dread_on() -> bool:
 	return false  # → 12z_dread.gd
 
+func _dread_hush() -> bool:
+	return false  # → 12z_dread.gd
+
 func _night_dread() -> float:
 	return 0.0  # → 12b_world.gd
 
