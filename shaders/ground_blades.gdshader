@@ -8,6 +8,8 @@ global uniform vec4 far_lift;   // w — с какой высоты лежит �
 uniform sampler2D heights : filter_nearest, repeat_disable;   // высоты земли, шаг 0.5 м
 uniform sampler2D no_grass : filter_linear, repeat_disable;   // 1 — пол домов и пещер
 uniform sampler2D burn_t : filter_linear, repeat_disable, hint_default_black;   // выгоревшая трава (12z9n_mix.gd): квадрат земли вокруг пожара
+uniform sampler2D trail_t : filter_linear, repeat_disable, hint_default_black;   // примятая зверем трава (13h_tracks.gd): квадрат вокруг героя
+uniform vec4 trail_at = vec4(0.0);                            // его угол, сторона (0 — следов нет) и насколько трава ниже
 uniform vec3 burn_at = vec3(0.0);                             // его угол и сторона, м; сторона 0 — ничего не горело
 uniform sampler2D blade_map : source_color, filter_linear, repeat_disable;   // цвет травинок биома, a — высота / 4
 uniform float amount = 1.0;        // окно «Настройки» → «Трава и цветы»
@@ -174,6 +176,10 @@ void vertex() {
 		for (int i = 0; i < critter_n; i++) {
 			float cd = distance(p, critters[i].xz);
 			tall *= 1.0 - critter_cut * (1.0 - smoothstep(critters[i].w * 0.5, critters[i].w, cd)) * step(abs(critters[i].y - y), 1.5);
+		}
+		if (trail_at.z > 0.0) {
+			vec2 tq = (p - trail_at.xy) / trail_at.z;
+			tall *= 1.0 - trail_at.w * textureLod(trail_t, tq, 0.0).r * step(0.0, tq.x) * step(0.0, tq.y) * step(tq.x, 1.0) * step(tq.y, 1.0);
 		}
 		float ang = r1 * 6.2832;
 		vec2 dir = vec2(cos(ang), sin(ang));
