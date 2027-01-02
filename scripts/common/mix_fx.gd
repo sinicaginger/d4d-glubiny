@@ -67,7 +67,11 @@ func dust(at: Vector3, size: float, k := 1.0) -> void:
 
 ## брызги во все стороны; tall > 0 — капли стекают с мокрого
 func drops(at: Vector3, radius: float, k := 1.0, speed := 3.0, tall := 0.0) -> void:
-	_take("drops", at, 0.9, {"radius": radius, "amount": k, "speed": speed, "tall": tall, "life": 0.9, "lum": lum})
+	_take("drops", at, 0.9, {"radius": radius, "amount": k, "speed": speed, "tall": tall, "life": 0.9, "lum": lum, "thin": 1.0})
+
+## одна капля сорвалась и падает
+func drip(at: Vector3) -> void:
+	_take("drops", at, 0.7, {"radius": 0.0, "amount": 0.5 / DROPS, "speed": 0.0, "tall": 0.0, "life": 0.9, "lum": lum, "thin": 0.7})
 
 ## ток по воде
 func current(at: Vector3, radius: float, life := 0.8) -> void:

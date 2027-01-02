@@ -482,8 +482,11 @@ func _mx_one(e: Dictionary, k: int) -> void:
 	if (_mx_beat + k) % 3 == 0 and at.distance_squared_to(player.global_position) < 625.0:
 		if float(e.get("mx_soak", -1.0)) > _t:
 			_mx_fx().steam(_mx_mid(e), float(e["h"]) * 0.3, 0.5, 1.2)
-		elif float(e.get("mx_wet", -1.0)) > _t and not _mx_in(e):
-			_mx_fx().drops(at, float(e["rad"]), 0.2, 0.3, float(e["h"]) * 0.8)
+		elif float(e.get("mx_wet", -1.0)) > _t and not _mx_in(e) and _mx_wet_shown():
+			_mx_fx().drops(at, float(e["rad"]), 0.14, 0.15, float(e["h"]) * 0.8)
+
+func _mx_wet_shown() -> bool:
+	return true
 
 # от горящего загораются деревянные и мазутные соседи, трава и дерево, у которого он стоит
 func _mx_spread(e: Dictionary) -> void:
