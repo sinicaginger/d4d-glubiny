@@ -86,11 +86,16 @@ def smile(b, w, y0, dip, th, front, col=rgb("2a1720")):
     x, y = b.p[:, 0], b.p[:, 1]; e = 1.3 / b.ppm; c = np.clip(x, -w, w); d = np.hypot(x - c, y - (y0 + dip * ((c / w) ** 2 - 1))) * .96; k = (1 - st(th - e, th + e, d)) * front; b.over(col, k); b.body *= 1 - k; b.lit *= 1 - k
 
 # ── сборка ──
+def spread(fn, items):          # каждая часть в своём процессе; порядок сохраняется
+    import multiprocessing as mp; global _job; _job = fn; items = list(items)
+    if len(items) < 2 or 'fork' not in mp.get_all_start_methods() or sys.platform == 'darwin': return [fn(i) for i in items]
+    with mp.get_context('fork').Pool(min(len(items), os.cpu_count() or 1)) as pool: return pool.map(_run, items, 1)
+def _run(i): return _job(i)
 def build(fig, out, size=1536, tris=9000, step=None):
     import skimage.measure as M, fast_simplification as FS, xatlas
     parts = fig.PARTS; whole = lambda p: np.min([f(p).d for f, *_ in parts.values()], axis=0); Vs, Fs, info = [], [], []
-    vol = {}
-    for nm, (f, lo, hi, joint, share) in parts.items():
+    def shape(nm):
+        f, lo, hi, joint, share = parts[nm]
         s = step or fig.STEP; lo, hi = V(*lo) - 2 * s, V(*hi) + 2 * s; n = np.ceil((hi - lo) / s).astype(int) + 1; G = np.stack(np.meshgrid(*[lo[i] + np.arange(n[i]) * s for i in range(3)], indexing='ij'), -1)
         d = f(G.reshape(-1, 3)).d.reshape(n); d[0], d[-1] = 1, 1; d[:, 0], d[:, -1] = 1, 1; d[:, :, 0], d[:, :, -1] = 1, 1
         v, t, _, _ = M.marching_cubes(d, 0); v = lo + v * s; t = t[:, ::-1] if True else t
@@ -100,22 +105,30 @@ def build(fig, out, size=1536, tris=9000, step=None):
         for _ in range(2): nn, dd = grad(f, v, e); v = v - nn * np.clip(dd, -s, s)[:, None] * .8
         nn, _ = grad(f, v, e); fn = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]]); 
         if (np.einsum('ij,ij->i', fn, nn[t[:, 0]]) > 0).mean() < .5: t = t[:, ::-1]
-        info.append((nm, joint, v, t, nn)); print(nm, len(v), len(t))
+        return nm, joint, v, t, nn
+    for q in spread(shape, list(parts)): info.append(q); print(q[0], len(q[2]), len(q[3]), flush=True)
     at = xatlas.Atlas()
     for _, _, v, t, nn in info: at.add_mesh(v.astype(np.float32), t.astype(np.uint32), nn.astype(np.float32))
     co = xatlas.ChartOptions(); co.max_cost = 6.0; co.normal_seam_weight = 1.0; po = xatlas.PackOptions(); po.resolution = size; po.padding = 4; po.bilinear = True; at.generate(co, po)
     W = max(at.width, at.height); print("atlas", at.width, at.height, at.chart_count)
     C = np.zeros((size, size, 3)); H = np.zeros((size, size)); K = np.zeros((size, size, 3)); C2 = None; done = np.zeros((size, size), bool); meshes = []
-    for i, (nm, joint, v, t, nn) in enumerate(info):
-        m, ix, uv = at[i]; uv = uv * V(at.width, at.height) / W; meshes.append((nm, joint, v[m], nn[m], uv, ix)); f = parts[nm][0]; px, pp, pn = raster(v[m], nn[m], uv, ix, size)
+    def brush(i):
+        nm, joint, v, t, nn = info[i]; m, ix, uv = at[i]; uv = uv * V(at.width, at.height) / W; f = parts[nm][0]; px, pp, pn = raster(v[m], nn[m], uv, ix, size)
         area = np.linalg.norm(np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]]), axis=1).sum() / 2; ppm = np.sqrt(len(px) / max(area, 1e-9))
         q = f(pp); n2, dd = grad(f, pp, fig.STEP * .5); pp = pp - n2 * dd[:, None]; U = fig.UNIT
         ao = np.zeros(len(pp)); tot = 0
         for h, w in ((.03, 1.), (.08, .8), (.16, .6), (.30, .45)): ao += w * np.clip((h * U - whole(pp + n2 * h * U)) / (h * U), 0, 1); tot += w
         ao = 1 - ao / tot; e = .018 * U; cv = np.mean([f(pp + a * e).d for a in np.vstack([np.eye(3), -np.eye(3)])], axis=0) / e
-        b = Brush(pp, n2, ao, cv, q.id, q.names); b.ppm = ppm; b.U = U; fig.paint(nm, b); C[px[:, 0], px[:, 1]] = np.clip(b.c, 0, 1); H[px[:, 0], px[:, 1]] = b.h; K[px[:, 0], px[:, 1]] = np.clip(np.c_[b.body, b.g, b.lit], 0, 1); done[px[:, 0], px[:, 1]] = True
-        if getattr(fig, 'SHUT', '') == nm:
-            C2 = (C.copy(), px); b = Brush(pp, n2, ao, cv, q.id, q.names); b.ppm = ppm; b.U = U; b.shut = True; fig.paint(nm, b); C2[0][px[:, 0], px[:, 1]] = np.clip(b.c, 0, 1); C2 = C2[0]
+        def go(shut=False):
+            b = Brush(pp, n2, ao, cv, q.id, q.names); b.ppm = ppm; b.U = U
+            if shut: b.shut = True
+            fig.paint(nm, b); return b
+        b = go(); return (nm, joint, v[m], nn[m], uv, ix), px, np.clip(b.c, 0, 1), b.h, np.clip(np.c_[b.body, b.g, b.lit], 0, 1), np.clip(go(True).c, 0, 1) if getattr(fig, 'SHUT', '') == nm else None
+    lids_ = []
+    for me, px, c, h, k, c2 in spread(brush, range(len(info))):
+        meshes.append(me); y, x = px[:, 0], px[:, 1]; C[y, x] = c; H[y, x] = h; K[y, x] = k; done[y, x] = True
+        if c2 is not None: lids_.append((y, x, c2))
+    for y, x, c2 in lids_: C2 = C.copy(); C2[y, x] = c2
     ii = distance_transform_edt(~done, return_distances=False, return_indices=True); fill = lambda a: a[ii[0], ii[1]]; C, H, K = fill(C), fill(H), fill(K)
     L = C @ V(.3, .59, .11); L = L - gaussian_filter(L, 9); hh = gaussian_filter(L * .8 * (1 - K[..., 2]) + H, .7); gx, gy = np.gradient(hh, axis=1), np.gradient(hh, axis=0); k = fig.BUMP; N = np.dstack([-gx * k, gy * k, np.ones_like(hh)]); N /= np.linalg.norm(N, axis=2, keepdims=True)
     os.makedirs(os.path.dirname(out), exist_ok=True); sv = lambda a, s: Image.fromarray((np.clip(a, 0, 1) * 255 + .5).astype(np.uint8)).save(out + s)

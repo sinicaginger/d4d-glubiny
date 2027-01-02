@@ -159,9 +159,8 @@ func _bird_field(c: Vector2i, d: BirdFieldsDef, kinds: Array) -> void:
 	if d.quiet:
 		_bird_quiet(f["pos"], d.radius + 12.0)
 	var main := _bird_kind(kinds, rng)   # стайка почти вся одного вида
-	var cols := [main.accent, main.feather.lightened(0.15), main.belly]
 	if d.feeder:
-		var fd := _bird_prop(root, "feeder", cols, f["pos"], rng.randf() * TAU, 90.0)
+		var fd := _bird_prop(root, "feeder", main, f["pos"], rng.randf() * TAU, 90.0)
 		var b := StaticBody3D.new()
 		var s := CollisionShape3D.new()
 		var bx := BoxShape3D.new()
@@ -174,14 +173,14 @@ func _bird_field(c: Vector2i, d: BirdFieldsDef, kinds: Array) -> void:
 		for i in 3:
 			var q := _bird_free(f, rng, 0.45, 0.8)
 			if q != Vector3.INF:
-				_bird_prop(root, "nest", cols, q, rng.randf() * TAU, 90.0)
+				_bird_prop(root, "nest", main, q, rng.randf() * TAU, 90.0)
 	if d.flags:
 		var a0 := rng.randf() * TAU
 		for i in 3:
 			var a := a0 + TAU * float(i) / 3.0
 			var q := (f["pos"] as Vector3) + Vector3(cos(a), 0, sin(a)) * d.radius
 			if _find_free(_cell_of(q)):
-				_bird_prop(root, "flag", cols, _bird_ground(q), rng.randf() * TAU, 0.0, d.flag_height)
+				_bird_prop(root, "flag", main, _bird_ground(q), rng.randf() * TAU, 0.0, d.flag_height)
 	for i in rng.randi_range(mini(d.flock.x, d.flock.y), maxi(d.flock.x, d.flock.y)):
 		var kind := main if rng.randf() < 0.75 else _bird_kind(kinds, rng)
 		var key := "b:%s:%d" % [_poi_key(c), i]
@@ -202,14 +201,21 @@ func _bird_kind(kinds: Array, rng: RandomNumberGenerator) -> RideBirdDef:
 			return k
 	return kinds[-1]
 
-func _bird_prop(root: Node3D, what: String, cols: Array, at: Vector3, yaw: float, see: float, h := 6.0) -> Node3D:
-	var mi := MeshInstance3D.new()
-	mi.mesh = BirdFieldLook.make(what, _bird_real, cols, h)
-	mi.visibility_range_end = see
-	mi.position = at
-	mi.rotation.y = yaw
-	root.add_child(mi)
-	return mi
+func _bird_prop(root: Node3D, what: String, kind: RideBirdDef, at: Vector3, yaw: float, see: float, h := 6.0) -> Node3D:
+	var n := BirdFieldLook.put(what, _bird_real, kind, yaw, see, h)
+	n.position = at
+	root.add_child(n)
+	return n
+
+# гладкий вид переключили (config/anime.tres): птицы и всё на полянах — заново
+func _bird_restyle() -> void:
+	BirdLook.forget()
+	_bird_dirty = true
+	for it: Dictionary in [_mount_it] + _bird_left:
+		if it.get("node") is BirdLook and is_instance_valid(it["node"]):
+			var lk: BirdLook = it["node"]
+			lk.build(lk.def)
+			lk.saddle(true)
 
 # свободная точка поляны на доле радиуса от a до b
 func _bird_free(f: Dictionary, rng: RandomNumberGenerator, a: float, b: float) -> Vector3:
@@ -537,6 +543,7 @@ func _mount_tick(delta: float) -> void:
 		var p := lk.global_position
 		lk.slope = (_surf_raw(p.x + f.x, p.z + f.z) - _surf_raw(p.x - f.x, p.z - f.z)) / 1.6 if surface and _rd_air < 0.1 and absf(_surf_raw(p.x, p.z) - p.y) < 0.6 else 0.0
 		# на кочках ноги на миг теряют землю: это ещё не полёт
+		lk.still = true
 		lk.step(delta, Vector2(player.velocity.x, player.velocity.z).length(), not player.is_on_floor() and (_rd_air > 0.15 or player.velocity.y > 2.0))
 
 func _mount_rider() -> Dictionary:

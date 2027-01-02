@@ -17,7 +17,7 @@ extends Resource
 @export var on_map := true                                  ## поляна видна на карте сразу (выкл — когда побываешь рядом)
 
 @export_group("Как выглядит")
-@export var flags := true                                   ## шесты с лентами по краям: видно издалека
+@export var flags := true                                   ## шесты с флагами по краям: видно издалека
 @export_range(2.0, 12.0, 0.5) var flag_height := 6.0        ## высота шеста, м
 @export var nests := true                                   ## гнёзда с яйцами
 @export var feeder := true                                  ## кормушка посередине

@@ -1,6 +1,84 @@
 class_name BirdFieldLook
 extends PartKit
-## ЧТО СТОИТ НА ПОЛЯНЕ: кормушка, гнездо, шест с лентами. (0,0,0) — земля. Собирается из деталей, как машина: гладко или кубиками.
+## ЧТО СТОИТ НА ПОЛЯНЕ: кормушка, гнездо с яйцами, шест с флагом. (0,0,0) — земля.
+## Вылеплены заранее: tools/beasts/figures/topotun_*.py, картинка флага — tools/beasts/topotun_flag.py. Флаг вьётся шейдером shaders/bird_flag.gdshader.
+## Без галочки things (config/anime.tres) — прежние, из деталей, как машина: гладко или кубиками.
+
+const WIND := Vector2(0.82, 0.57)      # куда дует: туда же клонится трава (shaders/ground_blades.gdshader)
+const BLUE := Color("2f78dc")          # синий, каким нарисованы крылья и флаг
+
+static func drawn(what: String) -> bool:
+	return AnimeBuild.on() and AnimeMob.record == null and AnimeBeast.has("topotun_" + what)
+
+## готовая вещь узлом. d — вид птиц поляны, yaw — поворот (флаг сам встаёт по ветру)
+static func put(what: String, realistic: bool, d: RideBirdDef, yaw: float, see: float, h := 6.0) -> Node3D:
+	var root := Node3D.new()
+	root.rotation.y = yaw
+	var id := "pole" if what == "flag" else what
+	if not drawn(id):
+		var mi := MeshInstance3D.new()
+		mi.mesh = make(what, realistic, [d.accent, d.feather.lightened(0.15), d.belly], h)
+		mi.visibility_range_end = see
+		root.add_child(mi)
+		return root
+	id = "topotun_" + id
+	var mat := AnimeBeast.material(id, AnimeBeast.DRAWN[id])
+	mat.set_shader_parameter("body", Vector2(0.5, 1.0))
+	var kit := AnimeBeast._kit(id)
+	for p: String in kit:
+		var mi := MeshInstance3D.new()
+		mi.name = p
+		mi.mesh = kit[p][0]
+		mi.position = kit[p][1]
+		mi.set_surface_override_material(0, mat)
+		mi.visibility_range_end = see
+		root.add_child(mi)
+	if what == "flag":
+		root.rotation.y = atan2(-WIND.y, WIND.x)
+		root.scale = Vector3.ONE * (h / 6.0)
+		root.add_child(_cloth(d))
+	return root
+
+static var _cloth_mesh: ArrayMesh
+
+static func _cloth(d: RideBirdDef) -> MeshInstance3D:
+	if _cloth_mesh == null:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		_ribbon(st, 0.06, 5.58, 3.1, 1.16, 30, 6, Color(1, 1, 1, 1))
+		_ribbon(st, 0.06, 3.86, 2.5, 0.13, 26, 1, Color(0.99, 0.93, 0.8, 0))
+		_ribbon(st, 0.06, 3.78, 1.9, 0.11, 22, 1, Color(0.97, 0.75, 0.3, 0))
+		st.index()
+		_cloth_mesh = st.commit()
+		_cloth_mesh.custom_aabb = AABB(Vector3(-0.5, 1.8, -1.6), Vector3(4.2, 4.4, 3.2))
+	var mi := MeshInstance3D.new()
+	mi.name = "Cloth"
+	mi.mesh = _cloth_mesh
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/bird_flag.gdshader")
+	m.set_shader_parameter("tex", load(AnimeBeast.DIR + "topotun_flag.png"))
+	m.set_shader_parameter("dye", dye(d.wing))
+	mi.material_override = m
+	return mi
+
+## во сколько раз выбранный синий отличается от нарисованного
+static func dye(c: Color) -> Vector3:
+	var a := BLUE.srgb_to_linear()
+	var b := c.srgb_to_linear()
+	return Vector3(b.r / a.r, b.g / a.g, b.b / a.b).clamp(Vector3.ZERO, Vector3.ONE * 6.0)
+
+# полоса ткани от древка: верх на высоте top, длина, ширина
+static func _ribbon(st: SurfaceTool, x0: float, top: float, length: float, wide: float, nx: int, ny: int, col: Color) -> void:
+	for i in nx:
+		for j in ny:
+			for q: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 0), Vector2i(1, 1), Vector2i(0, 1)]:
+				var u := float(i + q.x) / nx
+				var v := float(j + q.y) / ny
+				st.set_color(col)
+				st.set_uv(Vector2(u, v))
+				st.set_uv2(Vector2(u * length, length))
+				st.set_normal(Vector3.BACK)
+				st.add_vertex(Vector3(x0 + u * length, top - v * wide * (1.0 if col.a > 0.5 else 1.0 - 0.5 * u), 0))
 
 static func make(what: String, realistic: bool, colors: Array, h := 6.0) -> ArrayMesh:
 	var k := BirdFieldLook.new()

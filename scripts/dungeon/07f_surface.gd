@@ -5445,6 +5445,9 @@ func _mount_look() -> Node3D:
 	d.feather = wd.mount_color
 	d.stripe = wd.mount_color.darkened(0.4)
 	d.belly = wd.mount_belly
+	if BirdLook.drawn(d):   # вылепленная: светлая, крылья цвета mount_color
+		d.feather = wd.mount_belly
+		d.wing = wd.mount_color
 	var lk := BirdLook.new()
 	world_root.add_child(lk)
 	lk.build(d)

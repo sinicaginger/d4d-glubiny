@@ -15,6 +15,7 @@ const DRAWN := {
 	"peschen": Color("e8c27a"), "snezhen": Color("f3f7fc"), "parusenok": Color("f6e0bd"), "ovechka": Color("faf4e6"), "tyulyunya": Color("e6edfa"), "molnenok": Color("8f86dc"),
 	"ogonyok": Color(1, 0.42, 0.07), "ogonyok_big": Color(1, 0.42, 0.07), "fonarych": Color(0.36, 0.25, 0.17), "fonarych_big": Color(0.36, 0.25, 0.17),
 	"galewing": Color("f4e6cc"), "galewing_big": Color("f6ecd8"),
+	"topotun": Color("fdedcb"), "topotun_nest": Color.WHITE, "topotun_feeder": Color.WHITE, "topotun_pole": Color.WHITE,      # BirdLook, BirdFieldLook
 	"archer": Color("7cb84e"), "archer_big": Color("7cb84e"), "thief": Color("7cb84e"), "thief_big": Color("7cb84e"), "guard": Color("f4ead6"), "guard_big": Color("f4ead6"),
 	"listouh_big": Color("d8b98c"), "molnenok_big": Color("8f86dc"), "stump_big": Color(0.7, 0.48, 0.31), "kamnelob_big": Color("b9aa96"), "hound_big": Color("8d7483"),
 	"puhl_big": Color("f6e2b8"), "kaplyush_big": Color("6fc3ea"), "mertsun_big": Color("6b62a8"), "gromushek_big": Color("56627e"), "peschen_big": Color("e8c27a"),

@@ -12,12 +12,16 @@ extends Resource
 @export_range(0.5, 2.0, 0.05) var jump := 1.0               ## прыжок × mount_jump из world.tres
 
 @export_group("Цвета")
-@export var feather := Color(0.36, 0.5, 0.33)               ## перья
-@export var stripe := Color(0.2, 0.3, 0.22)                 ## полосы на спине
-@export var belly := Color(0.88, 0.84, 0.72)                ## живот и щёки
-@export var accent := Color(0.8, 0.38, 0.2)                 ## уши-перья и концы хвоста
-@export var beak := Color(0.3, 0.27, 0.3)                   ## клюв
-@export var legs := Color(0.45, 0.36, 0.32)                 ## лапы
+@export var feather := Color(0.992, 0.929, 0.796)           ## перья: шея, грудь, спина, бёдра
+@export var wing := Color(0.184, 0.471, 0.863)              ## крылья, хохол и хвост
+
+@export_group("Цвета птицы из кубиков")
+## Видны, когда гладкие друзья выключены (config/anime.tres → friends). accent — ещё и искры, когда птица рада
+@export var stripe := Color(0.184, 0.471, 0.863)               ## полосы на спине
+@export var belly := Color(1.0, 0.98, 0.93)                ## живот и щёки
+@export var accent := Color(0.66, 0.88, 1.0)                ## уши-перья и концы хвоста
+@export var beak := Color(0.97, 0.7, 0.24)                   ## клюв
+@export var legs := Color(0.94, 0.63, 0.24)                 ## лапы
 
 @export_group("Своя модель")
 @export_file("*.vox") var own_vox := ""                     ## файл из models/birds. Пусто — моя простая птица

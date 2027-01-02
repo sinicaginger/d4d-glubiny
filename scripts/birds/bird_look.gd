@@ -4,6 +4,8 @@ extends Node3D
 ## ВИД ЕЗДОВОЙ ПТИЦЫ И ЕЁ ДВИЖЕНИЯ. Птица — несколько кусков из кубиков (туловище, голова, лапы, крылья, хвост, седло),
 ## каждый качается вокруг своего сустава. Куски берутся из файла MagicaVoxel (RideBirdDef.own_vox) или собираются здесь.
 ## (0,0,0) — земля под птицей, смотрит по −Z. Сетки общие на всех птиц вида.
+## ОБЫЧНЫЙ ВИД — вылепленный и расписанный (tools/beasts/figures/topotun.py → models/anime/beasts/topotun.glb): светлые перья, синие крылья,
+## хохол и хвост. Раскрытые крылья (open) видны в прыжке и когда птица потягивается. Галочка friends в config/anime.tres выключена или задан own_vox — кубики.
 ## Топотун: высокий, на длинных ногах, грудь вперёд, шея дугой, хохолок и два длинных пера-уха назад, хвост веером.
 ## Походка — от пройденного пути: ступня ставится на землю и стоит, пока туловище проходит над ней. Чем быстрее, тем длиннее шаг, а не чаще.
 
@@ -13,6 +15,8 @@ const VOXEL := 0.05
 # краски-метки: кубик такого цвета в своей модели красится в цвет вида (перья, полосы, живот, уши, клюв, лапы). Остальные цвета — как нарисованы
 const KEYS := [Color8(92, 128, 84), Color8(51, 77, 56), Color8(224, 214, 184), Color8(204, 97, 51), Color8(77, 69, 77), Color8(115, 92, 82)]
 const KEY_FIELDS := ["feather", "stripe", "belly", "accent", "beak", "legs"]
+const ID := "topotun"
+const SEAT := [1.84, 0.46]   # спина вылепленной птицы: высота и половина ширины, м
 const EYE := 7
 const SHINE := 8
 const SADDLE := 9
@@ -23,6 +27,7 @@ static var _seats := {}    # вид и цвета → [высота спины, 
 static var _mat: StandardMaterial3D
 static var _toon: ShaderMaterial      # гладкий вид (config/anime.tres → friends)
 static var _warned := {}
+static var _mats := {}     # вид и цвета → [перья, закрытые глаза]
 
 static var kit_seat := {}  # вид → то же
 
@@ -43,9 +48,13 @@ var _slope := 0.0
 var _bank := 0.0
 var _yaw := INF
 var _t := 0.0
+var still := false         # под седоком: не потягивается. Ставят каждый кадр
+var _open := 0.0           # раскрыты ли крылья
+var _shut: ShaderMaterial  # закрытые глаза
 
 static func forget() -> void:
 	_kits.clear()
+	_mats.clear()
 	_warned.clear()
 
 func build(d: RideBirdDef, phase := 0.0) -> void:
@@ -61,6 +70,8 @@ func build(d: RideBirdDef, phase := 0.0) -> void:
 	frame.name = "Frame"
 	add_child(frame)
 	var kit := kit_of(d)
+	var mats: Array = mats_of(d) if drawn(d) else []
+	_shut = mats[1] if not mats.is_empty() else null
 	for p: String in kit:
 		var mi := MeshInstance3D.new()
 		mi.name = p
@@ -68,6 +79,8 @@ func build(d: RideBirdDef, phase := 0.0) -> void:
 		mi.position = (kit[p][1] as Vector3) * d.size
 		mi.scale = Vector3.ONE * d.size
 		mi.visibility_range_end = 220.0
+		if not mats.is_empty():
+			mi.set_surface_override_material(0, mats[0])
 		(self if p.get_slice("_", 0) in ["leg", "shin", "foot"] else frame).add_child(mi)
 		parts[p] = mi
 		_joint_at[p] = mi.position
@@ -85,7 +98,10 @@ func rider() -> Dictionary:
 	var x := float(q[1]) * def.size + 0.06
 	var g := global_transform * frame.transform   # таз, стремена и руки ходят вместе с седлом
 	var z := (_joint_at.get("neck", Vector3(0, 0, -0.45)) as Vector3).z
-	return {"hips": g * Vector3(0, y + 0.1, 0.05),
+	if drawn(def):   # ступни — в стременах
+		x = 0.6 * def.size
+		y += 0.06
+	return {"hips": g * Vector3(0, y + 0.1 - (0.06 if drawn(def) else 0.0), 0.05),
 		"feet": [g * Vector3(-x, y - 0.55, -0.12), g * Vector3(x, y - 0.55, -0.12)],
 		"hands": [g * Vector3(-0.17, y + 0.2, minf(-0.35, z + 0.02)), g * Vector3(0.17, y + 0.2, minf(-0.35, z + 0.02))],
 		"lean": 0.1 + 0.14 * _run - frame.rotation.x * 0.6}
@@ -125,6 +141,7 @@ func step(delta: float, v: float, air := false) -> void:
 	var flap := sin(_t * 13.0) * 0.6 * _air
 	_turn("wing_l", Vector3(0, 0, -(0.03 + _air * 0.8 + flap + 0.05 * _run * on * (1.0 - cos(beat)))))
 	_turn("wing_r", Vector3(0, 0, 0.03 + _air * 0.8 + flap + 0.05 * _run * on * (1.0 - cos(beat))))
+	_wings(delta, flap)
 	_turn("tail", Vector3(sin(_t * 1.3) * 0.04 + sin(beat - 1.2) * 0.05 * on - 0.12 * _run, sin(_t * 0.9) * 0.1 * (1.0 - _go) - _bank * 0.8, 0))
 	var fwd := -0.2 * _run * on - 0.25 * _air
 	var sway := sin(beat - 0.6) * 0.03 * on + sin(_t * 1.1) * 0.02 * (1.0 - _go)
@@ -144,6 +161,27 @@ func step(delta: float, v: float, air := false) -> void:
 		var c: Node3D = parts["crest"]
 		c.position = h.transform * (((_joint_at["crest"] as Vector3) - (_joint_at["head"] as Vector3)) / k)
 		c.basis = h.basis.orthonormalized() * Basis.from_euler(Vector3(0.06 * _run + sin(beat - 1.8) * 0.06 * on + sin(_t * 1.9) * 0.03 + 0.08 * _air, 0, 0)).scaled(Vector3.ONE * k)
+
+# крылья вылепленной птицы: сложенные или раскрытые. Раскрывает в прыжке и изредка, когда стоит без седока
+func _wings(delta: float, flap: float) -> void:
+	if not parts.has("open_l"):
+		return
+	var q := fposmod(_t, 19.0)
+	var rest := smoothstep(0.0, 0.5, q) * smoothstep(3.2, 2.6, q) if not still and _go < 0.1 and _low < 0.1 else 0.0
+	still = false
+	_open = move_toward(_open, maxf(rest, 1.0 if _air > 0.02 else 0.0), delta * 4.5)
+	var on := _open > 0.15
+	var k := smoothstep(0.0, 1.0, _open)
+	var up := lerpf(-1.15, 0.22 + (flap * 0.75 if _air > 0.02 else sin(_t * 7.0) * 0.16), k)
+	for s: String in ["l", "r"]:
+		var w: Node3D = parts["open_" + s]
+		w.visible = on
+		(parts["wing_" + s] as Node3D).visible = not on
+		if on:
+			var side := -1.0 if s == "l" else 1.0
+			w.basis = Basis.from_euler(Vector3(0, side * 0.7 * (1.0 - k), side * up)).scaled_local(Vector3(lerpf(0.45, 1.0, k), 1, 1) * def.size)
+	if _shut != null:   # моргает
+		(parts["head"] as MeshInstance3D).set_surface_override_material(0, _shut if fposmod(_t, 4.3) < 0.13 else mats_of(def)[0])
 
 # нога из трёх кусков: бедро, голень и лапа. ph — где она в шаге: сначала стоит на земле (duty), потом переносится вперёд
 func _leg(side: String, ph: float, duty: float, reach: float, on: float) -> void:
@@ -203,7 +241,28 @@ func _turn(p: String, r: Vector3) -> void:
 
 # ───── СБОРКА ─────
 
+## вылепленная ли это птица
+static func drawn(d: RideBirdDef) -> bool:
+	return d.own_vox == "" and AnimeBody.conf().friends and AnimeMob.record == null and AnimeBeast.has(ID)
+
+## [перья, с закрытыми глазами]
+static func mats_of(d: RideBirdDef) -> Array:
+	var key := [d.feather.to_rgba32(), d.wing.to_rgba32()]
+	if not _mats.has(key):
+		var l := []
+		for tex: String in ["_c", "_shut"]:
+			var m := AnimeBeast.material(ID, d.feather, false, tex)
+			m.set_shader_parameter("body", Vector2(1.6, 2.6) * d.size)
+			m.set_shader_parameter("dye2", BirdFieldLook.dye(d.wing))
+			m.set_shader_parameter("two", 1.0)
+			l.append(m)
+		_mats[key] = l
+	return _mats[key]
+
 static func kit_of(d: RideBirdDef) -> Dictionary:
+	if drawn(d):
+		kit_seat[d] = SEAT
+		return AnimeBeast._kit(ID)
 	var own := d.own_vox != "" and FileAccess.file_exists(d.own_vox)
 	if d.own_vox != "" and not own:
 		_warn(d.own_vox, "нет такого файла, взята простая птица")
